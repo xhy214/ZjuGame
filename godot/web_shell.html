@@ -154,6 +154,285 @@
 		@media (hover: none) and (pointer: coarse) {
 			#zju-mobile-tip { display: block; }
 		}
+
+		/* One-time non-blocking browser mouse-gesture helper pill */
+		#zju-gesture-tip {
+			display: none;
+			position: fixed;
+			top: 48px;
+			left: 50%;
+			transform: translateX(-50%);
+			z-index: 35;
+			background: rgba(11, 28, 46, 0.95);
+			border: 1px solid #ffca55;
+			border-radius: 8px;
+			padding: 7px 14px;
+			color: #fff3d4;
+			font-size: 12.5px;
+			box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+			align-items: center;
+			gap: 10px;
+			max-width: 92vw;
+		}
+		#zju-gesture-tip.show { display: flex; }
+		#zju-gesture-tip code {
+			background: rgba(255, 202, 85, 0.15);
+			color: #ffd772;
+			padding: 2px 6px;
+			border-radius: 4px;
+			font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+		}
+		#zju-gesture-tip button {
+			background: #1d4368;
+			color: #fff3d4;
+			border: 1px solid #3c73a8;
+			border-radius: 5px;
+			padding: 3px 9px;
+			font-size: 12px;
+			cursor: pointer;
+			white-space: nowrap;
+		}
+		#zju-gesture-tip button:hover { background: #28598a; }
+
+		/* ZJU Dorm Computer - Daily Hot Topics Terminal Modal */
+		#zju-pc-overlay {
+			display: none;
+			position: fixed;
+			inset: 0;
+			z-index: 40;
+			background: rgba(4, 10, 18, 0.76);
+			backdrop-filter: blur(3px);
+			justify-content: center;
+			align-items: center;
+			padding: 18px;
+		}
+		#zju-pc-overlay.open { display: flex; }
+		.zju-pc-win {
+			width: min(860px, 94vw);
+			height: min(610px, 86vh);
+			background: linear-gradient(180deg, #0d2137 0%, #091728 100%);
+			border: 2px solid #2e6395;
+			border-bottom-width: 6px;
+			border-radius: 12px;
+			box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+			display: flex;
+			flex-direction: column;
+			overflow: hidden;
+			color: #eaf2fa;
+		}
+		.zju-pc-titlebar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding: 13px 18px;
+			background: linear-gradient(90deg, #123152 0%, #0f2742 100%);
+			border-bottom: 1px solid #244e78;
+			gap: 12px;
+		}
+		.zju-pc-brand {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			min-width: 0;
+		}
+		.zju-pc-dot {
+			width: 10px;
+			height: 10px;
+			border-radius: 50%;
+			background: #3ef0b8;
+			box-shadow: 0 0 8px #3ef0b8;
+			flex-shrink: 0;
+		}
+		.zju-pc-heading {
+			font-size: 16px;
+			font-weight: 800;
+			color: #fff3d4;
+			letter-spacing: 0.03em;
+			white-space: nowrap;
+		}
+		.zju-pc-meta {
+			font-size: 12px;
+			color: #8fb1d1;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+		.zju-pc-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-shrink: 0;
+		}
+		.zju-pc-btn {
+			background: #173859;
+			color: #e6f0fa;
+			border: 1px solid #326494;
+			border-radius: 6px;
+			padding: 6px 12px;
+			font-size: 12.5px;
+			font-weight: 600;
+			cursor: pointer;
+			transition: background 0.12s, border-color 0.12s;
+		}
+		.zju-pc-btn:hover {
+			background: #214d78;
+			border-color: #5492cc;
+		}
+		.zju-pc-btn.close {
+			background: #3c202c;
+			border-color: #8c4357;
+			color: #ffe3e8;
+		}
+		.zju-pc-btn.close:hover {
+			background: #592c3d;
+			border-color: #ba5d76;
+		}
+		.zju-pc-tabs {
+			display: flex;
+			gap: 8px;
+			padding: 10px 18px;
+			background: #0a1a2c;
+			border-bottom: 1px solid rgba(72, 126, 178, 0.28);
+			overflow-x: auto;
+			flex-shrink: 0;
+		}
+		.zju-pc-tab {
+			background: #112840;
+			color: #a8c3dd;
+			border: 1px solid #22476b;
+			border-radius: 7px;
+			padding: 7px 15px;
+			font-size: 13.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.12s ease;
+			white-space: nowrap;
+		}
+		.zju-pc-tab:hover {
+			background: #183757;
+			color: #fff3d4;
+		}
+		.zju-pc-tab.active {
+			background: linear-gradient(180deg, #f3b53f 0%, #d99321 100%);
+			color: #0b1929;
+			border-color: #ffe08a;
+			box-shadow: 0 2px 10px rgba(243, 181, 63, 0.28);
+		}
+		.zju-pc-banner {
+			margin: 12px 18px 2px;
+			padding: 9px 14px;
+			background: rgba(25, 62, 98, 0.45);
+			border: 1px solid rgba(86, 150, 212, 0.32);
+			border-left: 4px solid #ffca55;
+			border-radius: 6px;
+			font-size: 12.5px;
+			color: #cfe2f5;
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			gap: 12px;
+			flex-shrink: 0;
+		}
+		#zju-pc-list {
+			flex: 1;
+			overflow-y: auto;
+			padding: 10px 18px 16px;
+			display: flex;
+			flex-direction: column;
+			gap: 7px;
+			overscroll-behavior: contain;
+			touch-action: pan-y;
+		}
+		#zju-pc-list::-webkit-scrollbar { width: 8px; }
+		#zju-pc-list::-webkit-scrollbar-track { background: #081523; }
+		#zju-pc-list::-webkit-scrollbar-thumb {
+			background: #254f78;
+			border-radius: 4px;
+		}
+		#zju-pc-list::-webkit-scrollbar-thumb:hover { background: #366fa6; }
+		.zju-feed-item {
+			display: flex;
+			align-items: flex-start;
+			gap: 12px;
+			padding: 10px 13px;
+			background: rgba(16, 38, 62, 0.72);
+			border: 1px solid rgba(52, 98, 144, 0.36);
+			border-radius: 8px;
+			text-decoration: none;
+			color: inherit;
+			transition: background 0.12s, border-color 0.12s, transform 0.08s;
+		}
+		a.zju-feed-item:hover {
+			background: rgba(26, 58, 92, 0.92);
+			border-color: #4f8bc4;
+			transform: translateX(2px);
+		}
+		.zju-rank {
+			min-width: 26px;
+			height: 24px;
+			padding: 0 6px;
+			border-radius: 5px;
+			background: #183654;
+			color: #9ec0e0;
+			font-size: 12.5px;
+			font-weight: 800;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			font-variant-numeric: tabular-nums;
+			margin-top: 1px;
+		}
+		.zju-rank.r1 { background: #e64942; color: #fff; }
+		.zju-rank.r2 { background: #ee7d2b; color: #fff; }
+		.zju-rank.r3 { background: #e2ab27; color: #0e1c2b; }
+		.zju-feed-body {
+			flex: 1;
+			min-width: 0;
+		}
+		.zju-feed-title {
+			font-size: 14px;
+			font-weight: 600;
+			color: #f2f7fc;
+			line-height: 1.42;
+			word-break: break-word;
+		}
+		.zju-feed-desc {
+			margin-top: 3px;
+			font-size: 12px;
+			color: #8aaac9;
+			line-height: 1.38;
+			display: -webkit-box;
+			-webkit-line-clamp: 1;
+			-webkit-box-orient: vertical;
+			overflow: hidden;
+		}
+		.zju-feed-hot {
+			font-size: 12px;
+			color: #6fd6ff;
+			white-space: nowrap;
+			flex-shrink: 0;
+			padding-top: 2px;
+			font-variant-numeric: tabular-nums;
+		}
+		.zju-pc-empty {
+			margin: auto;
+			text-align: center;
+			color: #8fb1d1;
+			font-size: 14px;
+			line-height: 1.7;
+			padding: 32px 16px;
+		}
+		.zju-pc-foot {
+			padding: 8px 18px;
+			background: #081423;
+			border-top: 1px solid rgba(64, 114, 162, 0.25);
+			display: flex;
+			justify-content: space-between;
+			font-size: 11.5px;
+			color: #7798b8;
+			flex-shrink: 0;
+		}
 	</style>
 	$GODOT_HEAD_INCLUDE
 </head>
@@ -161,6 +440,44 @@
 	<canvas id="canvas">您的浏览器不支持 HTML5 Canvas，请使用最新版 Chrome / Edge / Firefox / Safari。</canvas>
 
 	<div id="zju-mobile-tip" onclick="this.style.display='none'">提示：本游戏面向电脑浏览器（键鼠 WASD + 鼠标瞄准），请在电脑端打开游玩</div>
+
+	<div id="zju-gesture-tip">
+		<span id="zju-gesture-msg">检测到浏览器自带右键鼠标手势：游戏内按 <code>Q</code> 或 <code>鼠标中键</code> 可零冲突开镜/拆块（也可在浏览器设置关闭鼠标手势）</span>
+		<button type="button" id="zju-gesture-copy" style="display:none">复制 Edge 设置地址</button>
+		<button type="button" id="zju-gesture-hide">知道了</button>
+	</div>
+
+	<div id="zju-pc-overlay" aria-hidden="true">
+		<div class="zju-pc-win" role="dialog" aria-label="宿舍电脑今日热点">
+			<div class="zju-pc-titlebar">
+				<div class="zju-pc-brand">
+					<span class="zju-pc-dot"></span>
+					<span class="zju-pc-heading">紫金港宿舍校园网终端 · 今日热点</span>
+					<span class="zju-pc-meta" id="zju-pc-updated">正在同步校园网资讯...</span>
+				</div>
+				<div class="zju-pc-actions">
+					<button type="button" class="zju-pc-btn" id="zju-pc-refresh">⟳ 刷新 [R]</button>
+					<button type="button" class="zju-pc-btn close" id="zju-pc-close">关闭 [Esc / E]</button>
+				</div>
+			</div>
+			<div class="zju-pc-tabs" id="zju-pc-tabs">
+				<button type="button" class="zju-pc-tab active" data-tab="news">1 · 今日要闻</button>
+				<button type="button" class="zju-pc-tab" data-tab="bilibili">2 · B站热门</button>
+				<button type="button" class="zju-pc-tab" data-tab="zhihu">3 · 知乎热榜</button>
+				<button type="button" class="zju-pc-tab" data-tab="weibo">4 · 微博热搜</button>
+				<button type="button" class="zju-pc-tab" data-tab="tech">5 · 科技资讯</button>
+			</div>
+			<div class="zju-pc-banner">
+				<span id="zju-pc-date">今日速览</span>
+				<span id="zju-pc-source">滚轮上下翻阅 · 点击条目可在新标签页查看详情</span>
+			</div>
+			<div id="zju-pc-list"></div>
+			<div class="zju-pc-foot">
+				<span>快捷键：数字键 1~5 切换榜单 · 鼠标滚轮滚动 · R 刷新</span>
+				<span>按 Esc 或 E 离开电脑返回宿舍</span>
+			</div>
+		</div>
+	</div>
 
 	<div id="status">
 		<div class="zju-card">
@@ -179,7 +496,7 @@
 				<span id="status-pct">0%</span>
 			</div>
 			<div id="status-notice"></div>
-			<div class="zju-keys">键鼠操作：WASD 移动 · 左键 射击/建造 · 单击右键(或Q) 开镜/拆块 · E 互动 · Tab 背包 · Esc/P 暂停</div>
+			<div class="zju-keys">键鼠操作：WASD 移动 · 左键 射击/建造 · Q / 中键 / 右键 开镜或拆块 · E 互动/看电脑 · Tab 背包 · Esc 暂停</div>
 		</div>
 	</div>
 
@@ -187,17 +504,100 @@
 		window.__zjuRmbDown = false;
 		window.__zjuLostLockDuringRmb = false;
 		window.__zjuWantsPointerLock = false;
+		window.__zjuPcOpen = false;
 		(function () {
 			const canvas = document.getElementById('canvas');
-			function tryLockPointer() {
-				if (!window.__zjuWantsPointerLock || document.pointerLockElement === canvas) return;
+			const pcOverlay = document.getElementById('zju-pc-overlay');
+			const gestureTip = document.getElementById('zju-gesture-tip');
+			const gestureCopyBtn = document.getElementById('zju-gesture-copy');
+			const gestureHideBtn = document.getElementById('zju-gesture-hide');
+			const isEdge = /Edg\//.test(navigator.userAgent || '');
+			let gestureTipDismissed = false;
+			let historyGuardArmed = false;
+
+			if (isEdge && gestureCopyBtn) {
+				gestureCopyBtn.style.display = 'inline-block';
+				gestureCopyBtn.addEventListener('click', function (e) {
+					e.stopPropagation();
+					if (navigator.clipboard && navigator.clipboard.writeText) {
+						navigator.clipboard.writeText('edge://settings/appearance').then(function () {
+							gestureCopyBtn.textContent = '已复制，粘贴到地址栏可关鼠标手势';
+						}).catch(function () {});
+					}
+				});
+			}
+			if (gestureHideBtn) {
+				gestureHideBtn.addEventListener('click', function (e) {
+					e.stopPropagation();
+					gestureTipDismissed = true;
+					gestureTip.classList.remove('show');
+					canvas.focus();
+					tryLockPointer();
+				});
+			}
+			function maybeShowGestureTip() {
+				if (!gestureTipDismissed && gestureTip) {
+					gestureTip.classList.add('show');
+				}
+			}
+
+			// Truncate forward ("前进") session history & trap accidental Back/Forward mouse gestures during gameplay!
+			function armHistoryGuard() {
 				try {
-					const p = canvas.requestPointerLock();
-					if (p && typeof p.catch === 'function') p.catch(function () {});
+					if (!historyGuardArmed) {
+						history.replaceState({ zjuBase: 1 }, '', location.href);
+						history.pushState({ zjuGuard: 1 }, '', location.href);
+						historyGuardArmed = true;
+					} else if (!history.state || !history.state.zjuGuard) {
+						history.pushState({ zjuGuard: 1 }, '', location.href);
+					}
 				} catch (_e) {}
 			}
+			window.addEventListener('popstate', function () {
+				if (window.__zjuWantsPointerLock || window.__zjuPcOpen) {
+					try {
+						history.pushState({ zjuGuard: 1 }, '', location.href);
+					} catch (_e) {}
+					maybeShowGestureTip();
+				}
+			});
+
+			window.__zjuSetPointerLockWanted = function (want) {
+				window.__zjuWantsPointerLock = Boolean(want);
+				if (window.__zjuWantsPointerLock) {
+					armHistoryGuard();
+				}
+			};
+
+			function tryLockPointer() {
+				if (window.__zjuPcOpen || !window.__zjuWantsPointerLock || document.pointerLockElement === canvas) return;
+				try {
+					const p = canvas.requestPointerLock({ unadjustedMovement: true });
+					if (p && typeof p.catch === 'function') {
+						p.catch(function () {
+							try {
+								const p2 = canvas.requestPointerLock();
+								if (p2 && typeof p2.catch === 'function') p2.catch(function () {});
+							} catch (_e2) {}
+						});
+					}
+				} catch (_e) {
+					try {
+						const p2 = canvas.requestPointerLock();
+						if (p2 && typeof p2.catch === 'function') p2.catch(function () {});
+					} catch (_e2) {}
+				}
+			}
+
 			function onCanvasPointer(e) {
+				if (window.__zjuPcOpen) return;
 				if (document.activeElement !== canvas) canvas.focus();
+				if (e.button === 3 || e.button === 4) {
+					// Block 5-button mouse Back / Forward navigation buttons cleanly
+					e.preventDefault();
+					e.stopPropagation();
+					return;
+				}
 				if (e.button === 2) {
 					const isDown = (e.type === 'mousedown' || e.type === 'pointerdown');
 					window.__zjuRmbDown = isDown;
@@ -207,21 +607,45 @@
 					}
 				} else if (e.button === 1) {
 					e.preventDefault();
+					if ((e.type === 'mousedown' || e.type === 'pointerdown') && window.__zjuWantsPointerLock && document.pointerLockElement !== canvas) {
+						tryLockPointer();
+					}
 				} else if (e.button === 0 && (e.type === 'mousedown' || e.type === 'pointerdown')) {
+					if (gestureTip && gestureTip.classList.contains('show')) {
+						gestureTip.classList.remove('show');
+					}
 					if (window.__zjuWantsPointerLock && document.pointerLockElement !== canvas) {
 						tryLockPointer();
 					}
 				}
 			}
+
 			window.addEventListener('contextmenu', function (e) { e.preventDefault(); }, { capture: true, passive: false });
-			window.addEventListener('auxclick', function (e) { if (e.button !== 0) e.preventDefault(); }, { capture: true, passive: false });
+			window.addEventListener('auxclick', function (e) {
+				if (window.__zjuPcOpen && pcOverlay.contains(e.target)) return;
+				if (e.button !== 0) e.preventDefault();
+			}, { capture: true, passive: false });
 			window.addEventListener('dragstart', function (e) { e.preventDefault(); }, { capture: true, passive: false });
-			window.addEventListener('selectstart', function (e) { e.preventDefault(); }, { capture: true, passive: false });
+			window.addEventListener('selectstart', function (e) {
+				if (window.__zjuPcOpen && pcOverlay.contains(e.target)) return;
+				e.preventDefault();
+			}, { capture: true, passive: false });
 			canvas.addEventListener('mousedown', onCanvasPointer, { capture: true, passive: false });
 			canvas.addEventListener('mouseup', onCanvasPointer, { capture: true, passive: false });
 			canvas.addEventListener('pointerdown', onCanvasPointer, { capture: true, passive: false });
 			canvas.addEventListener('pointerup', onCanvasPointer, { capture: true, passive: false });
+			window.addEventListener('pointercancel', function () {
+				if (window.__zjuRmbDown) {
+					window.__zjuRmbDown = false;
+					window.__zjuLostLockDuringRmb = true;
+					maybeShowGestureTip();
+				}
+			}, { capture: true });
 			window.addEventListener('mouseup', function (e) {
+				if (e.button === 3 || e.button === 4) {
+					e.preventDefault();
+					return;
+				}
 				if (e.button === 2) {
 					window.__zjuRmbDown = false;
 					if (window.__zjuLostLockDuringRmb && window.__zjuWantsPointerLock) {
@@ -229,11 +653,18 @@
 					}
 				}
 			}, { capture: true, passive: false });
-			window.addEventListener('wheel', function (e) { e.preventDefault(); }, { capture: true, passive: false });
+			window.addEventListener('wheel', function (e) {
+				if (window.__zjuPcOpen && pcOverlay.contains(e.target)) {
+					e.stopPropagation();
+					return;
+				}
+				e.preventDefault();
+			}, { capture: true, passive: false });
 			window.addEventListener('blur', function () { window.__zjuRmbDown = false; });
 			document.addEventListener('pointerlockchange', function () {
 				if (document.pointerLockElement !== canvas && window.__zjuRmbDown) {
 					window.__zjuLostLockDuringRmb = true;
+					maybeShowGestureTip();
 				}
 			});
 			document.addEventListener('fullscreenchange', function () {
@@ -246,22 +677,328 @@
 				}
 			});
 
-			// Prevent all browser shortcut/focus/search/scroll conflicts while inside the game, EXCEPT Escape & F5/F11/F12/Refresh!
+			// Isolate mouse events inside Dorm PC overlay from leaking into Godot canvas
+			['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'click'].forEach(function (evName) {
+				pcOverlay.addEventListener(evName, function (e) {
+					e.stopPropagation();
+				});
+			});
+			pcOverlay.addEventListener('click', function (e) {
+				if (e.target === pcOverlay) {
+					window.__zjuCloseDormPc(false);
+				}
+			});
+
+			// Prevent browser shortcut conflicts while inside the game, EXCEPT Escape & F5/F11/F12/Refresh!
 			function isAllowedBrowserKey(e) {
 				if (e.code === 'Escape' || e.code === 'F5' || e.code === 'F11' || e.code === 'F12') return true;
 				if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyR' || (e.shiftKey && e.code === 'KeyI'))) return true;
 				return false;
 			}
 			window.addEventListener('keydown', function (e) {
+				if (window.__zjuPcOpen) {
+					if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'Tab') {
+						e.preventDefault();
+						e.stopPropagation();
+						window.__zjuCloseDormPc(false);
+						return;
+					}
+					if (!e.ctrlKey && !e.metaKey && e.code === 'KeyR') {
+						e.preventDefault();
+						e.stopPropagation();
+						if (window.__zjuRefreshDormPc) window.__zjuRefreshDormPc();
+						return;
+					}
+					if (e.code >= 'Digit1' && e.code <= 'Digit5') {
+						e.preventDefault();
+						e.stopPropagation();
+						const idx = parseInt(e.code.slice(5), 10) - 1;
+						if (window.__zjuSwitchDormTabByIndex) window.__zjuSwitchDormTabByIndex(idx);
+						return;
+					}
+					if (!isAllowedBrowserKey(e)) {
+						e.preventDefault();
+						e.stopPropagation();
+					}
+					return;
+				}
 				if (!isAllowedBrowserKey(e)) {
 					e.preventDefault();
 				}
 			}, { capture: true, passive: false });
 			window.addEventListener('keyup', function (e) {
+				if (window.__zjuPcOpen) {
+					e.stopPropagation();
+				}
 				if (e.code === 'AltLeft' || e.code === 'AltRight' || e.code === 'F10' || e.code === 'ContextMenu') {
 					e.preventDefault();
 				}
 			}, { capture: true, passive: false });
+
+			// =======================================================================
+			// ZJU Dorm Computer: Live Multi-Tab Daily Hot Topics Controller
+			// =======================================================================
+			const TAB_ORDER = ['news', 'bilibili', 'zhihu', 'weibo', 'tech'];
+			const TAB_CONFIG = {
+				news:     { label: '今日要闻', uapi: 'baidu',    backupUapi: 'toutiao', desc: '全网实时民生与热点要闻速览' },
+				bilibili: { label: 'B站热门',  uapi: 'bilibili', backupUapi: '',        desc: '哔哩哔哩全站热门视频榜' },
+				zhihu:    { label: '知乎热榜', uapi: 'zhihu',    backupUapi: '',        desc: '知乎全站高赞热门讨论' },
+				weibo:    { label: '微博热搜', uapi: 'weibo',    backupUapi: '',        desc: '微博实时热搜风向标' },
+				tech:     { label: '科技资讯', uapi: 'ithome',   backupUapi: '',        desc: '前沿数码、AI 与科技快讯' }
+			};
+			const CACHE_TTL_MS = 180000; // 3 minutes
+			const feedCache = {};
+			let snapshotData = null;
+			let activeTab = 'news';
+
+			const listEl = document.getElementById('zju-pc-list');
+			const updatedEl = document.getElementById('zju-pc-updated');
+			const dateEl = document.getElementById('zju-pc-date');
+			const sourceEl = document.getElementById('zju-pc-source');
+			const tabBtns = Array.prototype.slice.call(document.querySelectorAll('.zju-pc-tab'));
+
+			function formatTodayBanner(tabKey) {
+				const now = new Date();
+				const week = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
+				const ds = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日 星期' + week;
+				const cfg = TAB_CONFIG[tabKey] || TAB_CONFIG.news;
+				dateEl.textContent = ds + '  ·  ' + cfg.desc;
+			}
+
+			function formatHotMetric(rawHot, extraInfo) {
+				let s = String(rawHot || '').trim();
+				if (!s && Array.isArray(extraInfo) && extraInfo.length > 0) {
+					const first = String(extraInfo[0] || '').trim();
+					if (first.indexOf('热度') !== -1 || /^\d+$/.test(first)) s = first;
+				}
+				s = s.replace(/^热度[:：\s]*/, '').trim();
+				const mPlay = s.match(/^(\d+(?:\.\d+)?)\s*播放$/);
+				if (mPlay) {
+					const n = parseFloat(mPlay[1]);
+					return n >= 10000 ? (n / 10000).toFixed(1) + '万播放' : Math.round(n) + '播放';
+				}
+				if (/^\d{5,}$/.test(s)) {
+					return (parseInt(s, 10) / 10000).toFixed(1) + '万热度';
+				}
+				return s;
+			}
+
+			function normalizeItems(rawList) {
+				if (!Array.isArray(rawList)) return [];
+				const out = [];
+				for (let i = 0; i < rawList.length && out.length < 30; i++) {
+					const it = rawList[i] || {};
+					const title = String(it.title || it.word || it.show_name || '').trim();
+					if (!title) continue;
+					let url = String(it.url || '').trim();
+					if (!/^https?:\/\//i.test(url)) url = '';
+					const extra = (it.extra && typeof it.extra === 'object') ? it.extra : {};
+					const infoArr = Array.isArray(extra.info) ? extra.info : [];
+					const hot = String(it.hot || '').trim() || formatHotMetric(it.hot_value, infoArr);
+					let desc = String(it.desc || extra.desc || '').trim();
+					if (!desc && infoArr.length > 1) {
+						const cand = String(infoArr[1] || '').trim();
+						if (cand && cand !== title && cand.charAt(0) !== '#') desc = cand;
+					}
+					if (desc === '-' || desc === title) desc = '';
+					out.push({ title: title, url: url, hot: hot, desc: desc });
+				}
+				return out;
+			}
+
+			function fetchJsonWithTimeout(url, timeoutMs) {
+				const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+				const tid = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs) : null;
+				return fetch(url, {
+					signal: ctrl ? ctrl.signal : undefined,
+					cache: 'no-store'
+				}).then(function (res) {
+					if (tid) clearTimeout(tid);
+					if (!res.ok) throw new Error('HTTP ' + res.status);
+					return res.json();
+				}, function (err) {
+					if (tid) clearTimeout(tid);
+					throw err;
+				});
+			}
+
+			function loadSameOriginSnapshot() {
+				if (snapshotData) return Promise.resolve(snapshotData);
+				return fetchJsonWithTimeout('./hot_feeds.json?t=' + Math.floor(Date.now() / 60000), 4000)
+					.then(function (data) {
+						snapshotData = data;
+						return data;
+					});
+			}
+
+			function fetchTabFeed(tabKey, forceRefresh) {
+				const cfg = TAB_CONFIG[tabKey] || TAB_CONFIG.news;
+				const cached = feedCache[tabKey];
+				if (!forceRefresh && cached && (Date.now() - cached.ts < CACHE_TTL_MS)) {
+					return Promise.resolve(cached);
+				}
+				const primaryUrl = 'https://uapis.cn/api/v1/misc/hotboard?type=' + encodeURIComponent(cfg.uapi);
+				return fetchJsonWithTimeout(primaryUrl, 5000).then(function (data) {
+					const items = normalizeItems(data && data.list);
+					if (!items.length) throw new Error('Empty list');
+					const entry = {
+						items: items,
+						timeStr: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+						mode: '校园网实时直连',
+						ts: Date.now()
+					};
+					feedCache[tabKey] = entry;
+					return entry;
+				}).catch(function () {
+					if (cfg.backupUapi) {
+						const bkUrl = 'https://uapis.cn/api/v1/misc/hotboard?type=' + encodeURIComponent(cfg.backupUapi);
+						return fetchJsonWithTimeout(bkUrl, 4500).then(function (data) {
+							const items = normalizeItems(data && data.list);
+							if (!items.length) throw new Error('Empty backup');
+							const entry = {
+								items: items,
+								timeStr: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+								mode: '校园网实时源',
+								ts: Date.now()
+							};
+							feedCache[tabKey] = entry;
+							return entry;
+						});
+					}
+					throw new Error('Live unavailable');
+				}).catch(function () {
+					return loadSameOriginSnapshot().then(function (snap) {
+						const list = snap && snap.feeds && snap.feeds[tabKey];
+						const items = normalizeItems(list);
+						if (!items.length) throw new Error('Snapshot empty');
+						const entry = {
+							items: items,
+							timeStr: String((snap && snap.updated_at) || '今日快照'),
+							mode: '站点热榜快照',
+							ts: Date.now()
+						};
+						feedCache[tabKey] = entry;
+						return entry;
+					});
+				});
+			}
+
+			function renderEmptyMessage(msg) {
+				listEl.textContent = '';
+				const div = document.createElement('div');
+				div.className = 'zju-pc-empty';
+				div.textContent = msg;
+				listEl.appendChild(div);
+			}
+
+			function renderFeedItems(entry) {
+				listEl.textContent = '';
+				listEl.scrollTop = 0;
+				const items = entry.items || [];
+				for (let i = 0; i < items.length; i++) {
+					const it = items[i];
+					const row = document.createElement(it.url ? 'a' : 'div');
+					row.className = 'zju-feed-item';
+					if (it.url) {
+						row.href = it.url;
+						row.target = '_blank';
+						row.rel = 'noopener noreferrer';
+					}
+					const rank = document.createElement('span');
+					rank.className = 'zju-rank' + (i === 0 ? ' r1' : (i === 1 ? ' r2' : (i === 2 ? ' r3' : '')));
+					rank.textContent = String(i + 1);
+					row.appendChild(rank);
+
+					const body = document.createElement('div');
+					body.className = 'zju-feed-body';
+					const title = document.createElement('div');
+					title.className = 'zju-feed-title';
+					title.textContent = it.title;
+					body.appendChild(title);
+
+					if (it.desc) {
+						const desc = document.createElement('div');
+						desc.className = 'zju-feed-desc';
+						desc.textContent = it.desc;
+						body.appendChild(desc);
+					}
+					row.appendChild(body);
+
+					if (it.hot) {
+						const hot = document.createElement('span');
+						hot.className = 'zju-feed-hot';
+						hot.textContent = it.hot;
+						row.appendChild(hot);
+					}
+					listEl.appendChild(row);
+				}
+				updatedEl.textContent = entry.mode + ' · 更新于 ' + entry.timeStr;
+				sourceEl.textContent = '共 ' + items.length + ' 条热点 · 滚轮上下翻阅 · 点击条目新窗口查看';
+			}
+
+			function selectTab(tabKey, forceRefresh) {
+				if (!TAB_CONFIG[tabKey]) tabKey = 'news';
+				activeTab = tabKey;
+				for (let i = 0; i < tabBtns.length; i++) {
+					const b = tabBtns[i];
+					b.classList.toggle('active', b.getAttribute('data-tab') === tabKey);
+				}
+				formatTodayBanner(tabKey);
+				updatedEl.textContent = '正在拉取最新热榜...';
+				renderEmptyMessage('正在连接紫金港宿舍校园网获取【' + TAB_CONFIG[tabKey].label + '】...');
+				const reqTab = tabKey;
+				fetchTabFeed(tabKey, Boolean(forceRefresh)).then(function (entry) {
+					if (activeTab !== reqTab) return;
+					renderFeedItems(entry);
+				}).catch(function () {
+					if (activeTab !== reqTab) return;
+					updatedEl.textContent = '网络暂不可用';
+					renderEmptyMessage('当前处于离线或受限网络环境，未能获取实时热点。\n可点击右上角「刷新」重试，或按 Esc 返回守夜防线。');
+				});
+			}
+
+			tabBtns.forEach(function (btn) {
+				btn.addEventListener('click', function () {
+					selectTab(btn.getAttribute('data-tab'), false);
+				});
+			});
+			document.getElementById('zju-pc-refresh').addEventListener('click', function () {
+				selectTab(activeTab, true);
+			});
+			document.getElementById('zju-pc-close').addEventListener('click', function () {
+				window.__zjuCloseDormPc(false);
+			});
+
+			window.__zjuSwitchDormTabByIndex = function (idx) {
+				if (idx >= 0 && idx < TAB_ORDER.length) {
+					selectTab(TAB_ORDER[idx], false);
+				}
+			};
+			window.__zjuRefreshDormPc = function () {
+				selectTab(activeTab, true);
+			};
+			window.__zjuOpenDormPc = function () {
+				window.__zjuPcOpen = true;
+				if (document.pointerLockElement) {
+					try { document.exitPointerLock(); } catch (_e) {}
+				}
+				pcOverlay.classList.add('open');
+				pcOverlay.setAttribute('aria-hidden', 'false');
+				selectTab(activeTab, false);
+			};
+			window.__zjuCloseDormPc = function (fromGodot) {
+				if (!window.__zjuPcOpen && !pcOverlay.classList.contains('open')) return;
+				window.__zjuPcOpen = false;
+				pcOverlay.classList.remove('open');
+				pcOverlay.setAttribute('aria-hidden', 'true');
+				if (!fromGodot && typeof window.__zjuGodotPcClosed === 'function') {
+					try { window.__zjuGodotPcClosed(); } catch (_e) {}
+				}
+				canvas.focus();
+				if (!fromGodot) {
+					tryLockPointer();
+				}
+			};
 		}());
 	</script>
 	<script src="$GODOT_URL"></script>

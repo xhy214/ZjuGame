@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - master
+  schedule:
+    - cron: "20 */4 * * *"
   workflow_dispatch:
 
 permissions:
@@ -72,6 +74,94 @@ jobs:
           test -f build/web/index.html
           touch build/web/.nojekyll
 
+          python3 - <<'PY'
+          import datetime, json, urllib.parse, urllib.request
+
+          HEADERS = {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+              "Accept": "application/json, text/plain, */*",
+          }
+
+          def fetch_json(url):
+              req = urllib.request.Request(url, headers=HEADERS)
+              with urllib.request.urlopen(req, timeout=10) as r:
+                  return json.loads(r.read().decode("utf-8", errors="ignore"))
+
+          def from_uapi(kind):
+              data = fetch_json(f"https://uapis.cn/api/v1/misc/hotboard?type={kind}")
+              out = []
+              for it in (data.get("list") or [])[:25]:
+                  title = str(it.get("title") or "").strip()
+                  if not title:
+                      continue
+                  extra = it.get("extra") if isinstance(it.get("extra"), dict) else {}
+                  info = extra.get("info") if isinstance(extra.get("info"), list) else []
+                  hot = str(it.get("hot_value") or (info[0] if info else "")).replace("热度:", "").strip()
+                  desc = str(extra.get("desc") or (info[1] if len(info) > 1 else "")).strip()
+                  if desc == title or desc.startswith("#"):
+                      desc = ""
+                  out.append({"title": title, "url": str(it.get("url") or ""), "hot": hot, "desc": desc})
+              return out
+
+          feeds = {}
+          for key, ukind in [("news", "baidu"), ("bilibili", "bilibili"), ("zhihu", "zhihu"), ("weibo", "weibo"), ("tech", "ithome")]:
+              items = []
+              try:
+                  items = from_uapi(ukind)
+              except Exception as e:
+                  print(f"[warn] uapi {ukind} failed: {e}")
+              if not items and key == "news":
+                  try:
+                      d = fetch_json("https://top.baidu.com/api/board?platform=wise&tab=realtime")
+                      for c in d["data"]["cards"][0]["content"][0]["content"][:25]:
+                          w = str(c.get("word") or "").strip()
+                          if w:
+                              items.append({"title": w, "url": f"https://www.baidu.com/s?wd={urllib.parse.quote(w)}", "hot": "", "desc": ""})
+                  except Exception as e:
+                      print(f"[warn] baidu fallback failed: {e}")
+              if not items and key == "bilibili":
+                  try:
+                      d = fetch_json("https://app.bilibili.com/x/v2/search/trending/ranking?limit=25")
+                      for c in (d.get("data", {}).get("list") or [])[:25]:
+                          w = str(c.get("show_name") or c.get("keyword") or "").strip()
+                          if w:
+                              items.append({"title": w, "url": f"https://search.bilibili.com/all?keyword={urllib.parse.quote(w)}", "hot": "", "desc": ""})
+                  except Exception as e:
+                      print(f"[warn] bilibili fallback failed: {e}")
+              if not items and key == "zhihu":
+                  try:
+                      d = fetch_json("https://api.zhihu.com/topstory/hot-list?limit=25")
+                      for c in (d.get("data") or [])[:25]:
+                          tgt = c.get("target") or {}
+                          w = str(tgt.get("title") or "").strip()
+                          qid = tgt.get("id")
+                          if w:
+                              items.append({"title": w, "url": f"https://www.zhihu.com/question/{qid}" if qid else "", "hot": str(c.get("detail_text") or ""), "desc": ""})
+                  except Exception as e:
+                      print(f"[warn] zhihu fallback failed: {e}")
+              if not items and key == "tech":
+                  try:
+                      d = fetch_json("https://m.ithome.com/api/news/newslistpageget?Tag=&ot=0&page=1")
+                      for c in (d.get("Result") or [])[:25]:
+                          w = str(c.get("title") or "").strip()
+                          nid = str(c.get("newsid") or "")
+                          url = f"https://www.ithome.com/0/{nid[:3]}/{nid[3:]}.htm" if len(nid) == 6 else "https://www.ithome.com/"
+                          if w:
+                              items.append({"title": w, "url": url, "hot": "", "desc": ""})
+                  except Exception as e:
+                      print(f"[warn] ithome fallback failed: {e}")
+              feeds[key] = items
+              print(f"Generated hot_feeds[{key}]: {len(items)} items")
+
+          cst = datetime.timezone(datetime.timedelta(hours=8))
+          payload = {
+              "updated_at": datetime.datetime.now(cst).strftime("%m-%d %H:%M"),
+              "feeds": feeds,
+          }
+          with open("build/web/hot_feeds.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, ensure_ascii=False)
+          PY
+
           WASM_CACHE="zju-godot-${GODOT_VERSION}-wasm"
           APP_CACHE="zju-defense-app-${GITHUB_SHA::12}"
           cat > build/web/sw.js <<EOF
@@ -103,7 +193,7 @@ jobs:
                   return res;
                 })
               );
-            } else if (!url.pathname.endsWith('/sw.js')) {
+            } else if (!url.pathname.endsWith('/sw.js') && !url.pathname.endsWith('/hot_feeds.json')) {
               // Game PCK / HTML / JS -> Network-First so updates apply immediately on first refresh!
               e.respondWith(
                 fetch(req).then((res) => {

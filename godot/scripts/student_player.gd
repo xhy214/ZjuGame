@@ -9,6 +9,7 @@ var upgrades := {}
 
 signal hover_prompt_changed(prompt_text: String)
 signal sleep_requested()
+signal pc_requested()
 signal market_requested()
 signal toast_requested(msg: String, col: Color)
 signal hit_confirmed(world_pos: Vector3, dmg: float, is_headshot: bool)
@@ -514,12 +515,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			if mb.button_index == MOUSE_BUTTON_LEFT:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 				return
-			elif OS.has_feature("web") and mb.button_index == MOUSE_BUTTON_RIGHT:
+			elif OS.has_feature("web") and (mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE):
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 				if _is_holding_gun():
 					_ads_toggled = not _ads_toggled
 					_ads_rmb_down = false
+				else:
+					_handle_secondary_action()
 				return
+		if mb.button_index == MOUSE_BUTTON_MIDDLE and mb.pressed:
+			_trigger_conflict_free_secondary()
+			return
 		if mb.button_index == MOUSE_BUTTON_RIGHT and _is_holding_gun():
 			if mb.pressed:
 				if _ads_toggled:
@@ -558,11 +564,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				_try_interact_hovered()
 			KEY_Q:
-				if _is_holding_gun():
-					_ads_toggled = not _ads_toggled
-					_ads_rmb_down = false
-					if sfx != null:
-						sfx.play("slot_tick", -10.5, 1.18 if _ads_toggled else 0.86, 30)
+				_trigger_conflict_free_secondary()
 			KEY_R:
 				start_gun_reload()
 			KEY_V:
@@ -803,6 +805,8 @@ func _update_hover_and_mc_wireframe() -> void:
 					prompt = "[E] 购物"
 				"dorm_bed":
 					prompt = "[E] 睡觉 · 回满血 −2分"
+				"dorm_pc":
+					prompt = "[E] 宿舍电脑 · 今日热点"
 
 	if prompt == "" and OS.has_feature("web") and not ui_modal_open and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		prompt = "点击画面锁定鼠标视角  ·  按 Esc 或 P 暂停"
@@ -879,6 +883,8 @@ func _try_interact_hovered() -> void:
 
 		"dorm_bed":
 			sleep_requested.emit()
+		"dorm_pc":
+			pc_requested.emit()
 
 
 func _handle_primary_action() -> void:
@@ -894,6 +900,16 @@ func _handle_primary_action() -> void:
 		_eat_active_food(iid, cfg)
 	elif kind == "weapon":
 		_fire_weapon(iid, cfg)
+
+
+func _trigger_conflict_free_secondary() -> void:
+	if _is_holding_gun():
+		_ads_toggled = not _ads_toggled
+		_ads_rmb_down = false
+		if sfx != null:
+			sfx.play("slot_tick", -10.5, 1.18 if _ads_toggled else 0.86, 30)
+	else:
+		_handle_secondary_action()
 
 
 func _handle_secondary_action() -> void:

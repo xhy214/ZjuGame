@@ -28,7 +28,9 @@ var _combo_timer: float = 0.0
 var _is_web := false
 var _web_pointer_armed := false
 var _web_want_lock_cached := false
+var _web_pc_open := false
 var _web_unload_cb: Variant = null
+var _web_pc_close_cb: Variant = null
 
 
 func _init() -> void:
@@ -60,6 +62,7 @@ func _ready() -> void:
 	add_child(player)
 	player.setup(sfx, world)
 	player.sleep_requested.connect(_on_dorm_sleep_requested)
+	player.pc_requested.connect(_open_dorm_pc)
 	player.market_requested.connect(_open_market_shop)
 	player.player_died.connect(_on_player_died)
 
@@ -71,6 +74,7 @@ func _ready() -> void:
 	hud.tab_close_clicked.connect(_close_all_modals)
 	hud.shop_order_clicked.connect(_on_shop_order_clicked)
 	hud.shop_close_clicked.connect(_close_all_modals)
+	hud.pc_close_clicked.connect(_close_all_modals)
 	hud.home_clicked.connect(_show_home)
 	add_child(menu)
 	menu.new_game.connect(_new_game)
@@ -102,11 +106,22 @@ func _sync_web_want_lock(want: bool) -> void:
 		return
 	_web_want_lock_cached = want
 	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
-		JavaScriptBridge.eval("window.__zjuWantsPointerLock = %s;" % ("true" if want else "false"), true)
+		var arg := "true" if want else "false"
+		JavaScriptBridge.eval("if (window.__zjuSetPointerLockWanted) window.__zjuSetPointerLockWanted(%s); else window.__zjuWantsPointerLock = %s;" % [arg, arg], true)
+
+
+func _close_web_dorm_pc() -> void:
+	if not _web_pc_open:
+		return
+	_web_pc_open = false
+	if _is_web and Engine.has_singleton("JavaScriptBridge"):
+		JavaScriptBridge.eval("if (window.__zjuCloseDormPc) window.__zjuCloseDormPc(true);", true)
 
 
 func _show_home() -> void:
 	_web_pointer_armed = false
+	_close_web_dorm_pc()
+	hud.set_pc_open(false)
 	_sync_web_want_lock(false)
 	_suspended = _playing and not is_game_over
 	var data := storage.snapshot(self) if _suspended else storage.read()
@@ -171,13 +186,21 @@ func _bind_web_lifecycle_save() -> void:
 	if not Engine.has_singleton("JavaScriptBridge"):
 		return
 	_web_unload_cb = JavaScriptBridge.create_callback(_on_web_lifecycle_event)
+	_web_pc_close_cb = JavaScriptBridge.create_callback(_on_web_pc_closed)
 	var win := JavaScriptBridge.get_interface("window")
 	var doc := JavaScriptBridge.get_interface("document")
 	if win != null:
 		win.addEventListener("pagehide", _web_unload_cb)
 		win.addEventListener("beforeunload", _web_unload_cb)
+		win.__zjuGodotPcClosed = _web_pc_close_cb
 	if doc != null:
 		doc.addEventListener("visibilitychange", _web_unload_cb)
+
+
+func _on_web_pc_closed(_args: Array) -> void:
+	_web_pc_open = false
+	if _playing and not is_game_over:
+		_close_all_modals()
 
 
 func _on_web_lifecycle_event(_args: Array) -> void:
@@ -260,8 +283,29 @@ func _on_dorm_sleep_requested() -> void:
 		_begin_nighttime()
 
 
+func _open_dorm_pc() -> void:
+	if is_game_over:
+		return
+	_web_pointer_armed = false
+	facilities.close()
+	hud.set_tab_open(false)
+	hud.set_shop_open(false)
+	player.ui_modal_open = true
+	_sync_web_want_lock(false)
+	if not _capture_mode:
+		sfx.play("checkout_scan", -5.0, 1.32, 120)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if _is_web and Engine.has_singleton("JavaScriptBridge"):
+		_web_pc_open = true
+		JavaScriptBridge.eval("if (window.__zjuOpenDormPc) window.__zjuOpenDormPc();", true)
+	else:
+		hud.set_pc_open(true)
+
+
 func _open_market_shop() -> void:
 	_web_pointer_armed = false
+	_close_web_dorm_pc()
+	hud.set_pc_open(false)
 	player.ui_modal_open = true
 	hud.set_shop_open(true)
 	if not _capture_mode:
@@ -272,8 +316,10 @@ func _open_market_shop() -> void:
 func _set_tab_menu_open(open: bool) -> void:
 	if open:
 		_web_pointer_armed = false
+		_close_web_dorm_pc()
 		facilities.close()
 		hud.set_shop_open(false)
+		hud.set_pc_open(false)
 		player.ui_modal_open = true
 		hud.set_tab_open(true)
 		if not _capture_mode:
@@ -284,11 +330,14 @@ func _set_tab_menu_open(open: bool) -> void:
 
 func _close_all_modals() -> void:
 	_web_pointer_armed = false
+	_close_web_dorm_pc()
 	facilities.close()
 	player.ui_modal_open = false
 	hud.set_tab_open(false)
 	hud.set_shop_open(false)
+	hud.set_pc_open(false)
 	if not _capture_mode and not is_game_over:
+		_sync_web_want_lock(true)
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -331,7 +380,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_show_home()
 		elif kc == KEY_P and not player.ui_modal_open:
 			_show_home()
-		elif kc == KEY_E and (hud.is_shop_open() or facilities.active >= 0):
+		elif kc == KEY_E and (hud.is_shop_open() or hud.is_pc_open() or _web_pc_open or facilities.active >= 0):
 			_close_all_modals()
 		elif kc == KEY_T and not is_night:
 			_skip_day_to_night()
@@ -366,9 +415,11 @@ func _process(delta: float) -> void:
 				JavaScriptBridge.eval("window.__zjuLostLockDuringRmb = false;", true)
 			if gesture_stole:
 				if player._is_holding_gun():
-					player._ads_toggled = true
+					player._ads_toggled = not player._ads_toggled
 					player._ads_rmb_down = false
-				hud.show_toast("提示：浏览器开启了按住右键手势，持枪【单击右键】或按【Q】即可开镜瞄准！点击画面恢复视角", Color(1.0, 0.86, 0.42))
+				else:
+					player._handle_secondary_action()
+				hud.show_toast("检测到浏览器右键手势（如「前进」）：按【Q】或【鼠标中键】可无冲突开镜/拆块！点击画面恢复视角", Color(1.0, 0.86, 0.42))
 			else:
 				# Genuine Esc / tab-switch exit -> pause & save to Home seamlessly.
 				_show_home()
@@ -473,6 +524,7 @@ func _clear_monsters() -> void:
 func _finish_run(reason: String) -> void:
 	if is_game_over:
 		return
+	_close_web_dorm_pc()
 	facilities.close()
 	is_game_over = true
 	_sync_web_want_lock(false)

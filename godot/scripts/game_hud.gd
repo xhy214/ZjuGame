@@ -4,6 +4,7 @@ class_name GameHUD
 signal tab_close_clicked()
 signal shop_order_clicked(order_id: String)
 signal shop_close_clicked()
+signal pc_close_clicked()
 signal home_clicked()
 
 const PANEL_BG := Color(0.06, 0.08, 0.11, 0.86)
@@ -89,6 +90,7 @@ var _tooltip_desc_lbl: Label = null
 var _shop_backdrop: ColorRect = null
 var _shop_balance_lbl: Label = null
 var _shop_status_lbl: Label = null
+var _pc_backdrop: ColorRect = null
 
 var _end_backdrop: ColorRect = null
 var _end_title_lbl: Label = null
@@ -191,6 +193,7 @@ func _build_ui() -> void:
 	_build_l3_help_and_f3()
 	_build_l2_pure_mc_backpack_modal()
 	_build_market_npc_shop_modal()
+	_build_dorm_pc_fallback_modal()
 	_build_end_modal()
 
 
@@ -665,9 +668,51 @@ func _build_l3_help_and_f3() -> void:
 	_root.add_child(_help_panel)
 
 	var hl := Label.new()
-	hl.text = "【操作按键速查 · 按 H 隐藏】\n• WASD / Shift / Space：移动、冲刺、跳跃\n• 1~9 / 滚轮：切换底部快捷栏\n• 左键：射击 / 摆放 1×1 方块 / 享用食堂餐品\n• 右键：无损拆除方块 / 持枪开镜（单击切换或长按，也可按 Q）\n• E：找超市收银员买道具 / 大食堂打饭 / 宿舍睡觉\n• Tab (或 B)：打开随身背包整理物品\n• V：切换第三/第一人称  |  R：换弹  |  M：背景音乐开关\n• T：跳过白天入夜  |  Esc / P：暂停并保存\n• F3：坐标与帧率调试"
+	hl.text = "【操作按键速查 · 按 H 隐藏】\n• WASD / Shift / Space：移动、冲刺、跳跃\n• 1~9 / 滚轮：切换底部快捷栏\n• 左键：射击 / 摆放 1×1 方块 / 享用食堂餐品\n• Q / 中键 / 右键：持枪开镜切换 / 无损拆方块\n• E：超市购物 / 大食堂打饭 / 宿舍睡觉 / 宿舍电脑看热点\n• Tab (或 B)：打开随身背包整理物品\n• V：切换第三/第一人称  |  R：换弹  |  M：背景音乐开关\n• T：跳过白天入夜  |  Esc / P：暂停并保存\n• F3：坐标与帧率调试"
 	_style_outlined_label(hl, 12, Color(0.90, 0.94, 0.98), 2)
 	_help_panel.add_child(hl)
+
+
+func _build_dorm_pc_fallback_modal() -> void:
+	_pc_backdrop = ColorRect.new()
+	_pc_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pc_backdrop.color = Color(0.02, 0.04, 0.08, 0.76)
+	_pc_backdrop.visible = false
+	_root.add_child(_pc_backdrop)
+
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _make_style(Color("0a1a2cfa"), Color("3b78b0"), 8, 20, 2, 5))
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -280
+	panel.offset_right = 280
+	panel.offset_top = -130
+	panel.offset_bottom = 130
+	_pc_backdrop.add_child(panel)
+
+	var vb := VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 12)
+	panel.add_child(vb)
+
+	var t := Label.new()
+	t.text = "紫金港宿舍校园网终端 · 今日热点"
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_outlined_label(t, 19, Color("ffca55"), 2)
+	vb.add_child(t)
+
+	var d := Label.new()
+	d.text = "网页版支持实时浏览【今日要闻 / B站热门 / 知乎热榜 / 微博热搜 / 科技资讯】。\n请在浏览器网页版打开宿舍电脑体验实时热榜！"
+	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_style_outlined_label(d, 13, Color(0.84, 0.91, 0.98), 1)
+	vb.add_child(d)
+
+	var cb := Button.new()
+	cb.text = "关闭电脑 [Esc / E]"
+	cb.custom_minimum_size = Vector2(190, 36)
+	cb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	cb.pressed.connect(func(): pc_close_clicked.emit())
+	vb.add_child(cb)
 
 
 func _build_end_modal() -> void:
@@ -1003,6 +1048,18 @@ func is_shop_open() -> bool:
 	return _shop_backdrop.visible
 
 
+func is_pc_open() -> bool:
+	return _pc_backdrop.visible
+
+
+func set_pc_open(open: bool) -> void:
+	if open:
+		_tab_backdrop.visible = false
+		_shop_backdrop.visible = false
+		_selected_has_slot = false
+	_pc_backdrop.visible = open
+
+
 func set_tab_open(open: bool) -> void:
 	_tab_backdrop.visible = open
 	_selected_has_slot = false
@@ -1074,6 +1131,7 @@ func set_shop_open(open: bool, status_msg: String = "", status_col: Color = Colo
 func show_end_screen(victory: bool, day_num: int, kills_cnt: int, reason: String) -> void:
 	_tab_backdrop.visible = false
 	_shop_backdrop.visible = false
+	_pc_backdrop.visible = false
 	_end_backdrop.visible = true
 	_end_title_lbl.text = "【校园防线大捷！】" if victory else "【防线失守】"
 	_end_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.28) if victory else Color(1.0, 0.36, 0.34))

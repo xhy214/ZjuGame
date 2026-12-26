@@ -745,6 +745,27 @@ func _furnish_dorm_interior() -> void:
 		true
 	)
 
+	# Non-solid Interactable Hotspot + Live Animated 3D Screen on Dorm Study Desk Monitor
+	var pc_spot := _make_interact_hotspot(
+		Vector3(2.40, 0.78, 13.43),
+		Vector3(1.36, 0.62, 0.64),
+		"dorm_pc",
+		{"title": "宿舍电脑 · 今日热点"},
+		false
+	)
+	var scr_mi := MeshInstance3D.new()
+	scr_mi.name = "DormLiveScreen"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.70, 0.36)
+	scr_mi.mesh = qm
+	scr_mi.position = Vector3(0.0, 0.31, 0.241) # World (2.40, 1.09, 13.671), flush on monitor front
+	scr_mi.rotation.y = PI
+	scr_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var smat := ShaderMaterial.new()
+	smat.shader = preload("res://scripts/dorm_screen.gdshader")
+	scr_mi.material_override = smat
+	pc_spot.add_child(scr_mi)
+
 
 func is_near_checkout(pos: Vector3) -> bool:
 	return is_instance_valid(_market_npc_node) and pos.distance_squared_to(_market_npc_node.global_position) < 25.0
