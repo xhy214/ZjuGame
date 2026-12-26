@@ -129,6 +129,8 @@ func reset_for_new_game() -> void:
 	buff_haste_timer = 0.0
 	_reload_timer = 0.0
 	_fire_cd = 0.0
+	_ads_toggled = false
+	_ads_rmb_down = false
 
 	gun_clips = {"pistol": 18, "shotgun": 8, "rifle": 36}
 
@@ -301,6 +303,8 @@ func get_active_item_id() -> String:
 func select_hotbar_slot(idx: int) -> void:
 	var prev := active_slot
 	active_slot = clampi(idx, 0, 8)
+	_ads_toggled = false
+	_ads_rmb_down = false
 	if active_slot != prev and sfx != null and is_inside_tree() and visible:
 		sfx.play("slot_tick", -11.5, 0.94 + float(active_slot) * 0.022, 25)
 	_reload_timer = 0.0
@@ -316,6 +320,9 @@ var _fp_held_cache: Dictionary = {}
 var _wireframe_mat_cur: Material = null
 var _step_cd: float = 0.0
 var _fall_speed_cached: float = 0.0
+var _ads_toggled: bool = false
+var _ads_rmb_down: bool = false
+var _ads_press_ms: int = 0
 
 
 func _rebuild_held_3d_item() -> void:
@@ -503,8 +510,32 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and mb.pressed:
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+				return
+			elif OS.has_feature("web") and mb.button_index == MOUSE_BUTTON_RIGHT:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+				if _is_holding_gun():
+					_ads_toggled = not _ads_toggled
+					_ads_rmb_down = false
+				return
+		if mb.button_index == MOUSE_BUTTON_RIGHT and _is_holding_gun():
+			if mb.pressed:
+				if _ads_toggled:
+					_ads_toggled = false
+					_ads_rmb_down = false
+				else:
+					_ads_rmb_down = true
+					_ads_press_ms = Time.get_ticks_msec()
+				if sfx != null:
+					sfx.play("slot_tick", -10.5, 1.18 if (_ads_toggled or _ads_rmb_down) else 0.86, 30)
+			else:
+				if _ads_rmb_down:
+					_ads_rmb_down = false
+					# Quick right-click (<260ms) latches ADS toggle on so players don't have to hold-drag RMB in browsers!
+					if Time.get_ticks_msec() - _ads_press_ms < 260:
+						_ads_toggled = true
 			return
 		if mb.pressed:
 			if mb.button_index == MOUSE_BUTTON_LEFT:
@@ -526,6 +557,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				# Don't let the same press reach the scene's close-shop handler.
 				get_viewport().set_input_as_handled()
 				_try_interact_hovered()
+			KEY_Q:
+				if _is_holding_gun():
+					_ads_toggled = not _ads_toggled
+					_ads_rmb_down = false
+					if sfx != null:
+						sfx.play("slot_tick", -10.5, 1.18 if _ads_toggled else 0.86, 30)
 			KEY_R:
 				start_gun_reload()
 			KEY_V:
@@ -704,13 +741,19 @@ func _update_camera_and_limbs(delta: float) -> void:
 
 
 
-func _is_ads_aiming() -> bool:
-	if ui_modal_open or not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		return false
+func _is_holding_gun() -> bool:
 	var iid := get_active_item_id()
 	if iid == "" or not GameConfig.ITEMS.has(iid):
 		return false
 	return GameConfig.ITEMS[iid]["kind"] == "weapon" and GameConfig.ITEMS[iid].get("wtype", "") == "gun"
+
+
+func _is_ads_aiming() -> bool:
+	if ui_modal_open or not _is_holding_gun():
+		_ads_toggled = false
+		_ads_rmb_down = false
+		return false
+	return _ads_toggled or _ads_rmb_down
 
 
 # ---------------------------------------------------------------------------
@@ -935,6 +978,8 @@ func start_gun_reload() -> void:
 		toast_requested.emit("备用弹药耗尽！可回【启真超市】购买备弹，或切 9mm 手枪(无限备弹)", Color(1.0, 0.48, 0.35))
 		return
 	var haste := 1.35 if buff_haste_timer > 0.0 else 1.0
+	_ads_toggled = false
+	_ads_rmb_down = false
 	_reload_timer = float(cfg["reload"]) / haste
 	sfx.play("reload", -4.5, 1.0)
 	stats_changed.emit()

@@ -72,19 +72,19 @@ jobs:
           test -f build/web/index.html
           touch build/web/.nojekyll
 
-          CACHE_VER="${GITHUB_SHA::12}"
+          WASM_CACHE="zju-godot-${GODOT_VERSION}-wasm"
+          APP_CACHE="zju-defense-app-${GITHUB_SHA::12}"
           cat > build/web/sw.js <<EOF
-          const CACHE_NAME = 'zju-defense-${CACHE_VER}';
-          const PRECACHE = ['./index.js', './index.wasm', './index.pck'];
-          const IMMUTABLE_RE = /\.(wasm|pck|js|png)$/i;
+          const WASM_CACHE = '${WASM_CACHE}';
+          const APP_CACHE = '${APP_CACHE}';
           self.addEventListener('install', (e) => {
             self.skipWaiting();
-            e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE)).catch(() => {}));
+            e.waitUntil(caches.open(WASM_CACHE).then((c) => c.add('./index.wasm')).catch(() => {}));
           });
           self.addEventListener('activate', (e) => {
             e.waitUntil(
               caches.keys().then((keys) => Promise.all(
-                keys.filter((k) => k.startsWith('zju-defense-') && k !== CACHE_NAME).map((k) => caches.delete(k))
+                keys.filter((k) => k.startsWith('zju-defense-') && k !== APP_CACHE).map((k) => caches.delete(k))
               )).then(() => self.clients.claim())
             );
           });
@@ -92,15 +92,27 @@ jobs:
             const req = e.request;
             if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
             const url = new URL(req.url);
-            if (IMMUTABLE_RE.test(url.pathname) && !url.pathname.endsWith('/sw.js')) {
+            if (url.pathname.endsWith('.wasm')) {
+              // Engine WASM (32 MB) never changes across game updates -> instant Cache-First!
               e.respondWith(
-                caches.open(CACHE_NAME).then(async (cache) => {
+                caches.open(WASM_CACHE).then(async (cache) => {
                   const hit = await cache.match(req);
                   if (hit) return hit;
                   const res = await fetch(req);
                   if (res && res.ok) cache.put(req, res.clone());
                   return res;
                 })
+              );
+            } else if (!url.pathname.endsWith('/sw.js')) {
+              // Game PCK / HTML / JS -> Network-First so updates apply immediately on first refresh!
+              e.respondWith(
+                fetch(req).then((res) => {
+                  if (res && res.ok) {
+                    const copy = res.clone();
+                    caches.open(APP_CACHE).then((c) => c.put(req, copy)).catch(() => {});
+                  }
+                  return res;
+                }).catch(() => caches.match(req))
               );
             }
           });

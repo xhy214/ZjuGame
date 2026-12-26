@@ -17,9 +17,11 @@
 			height: 100%;
 			background-color: #07192b;
 			overflow: hidden;
+			overscroll-behavior: none;
 			touch-action: none;
 			user-select: none;
 			-webkit-user-select: none;
+			-webkit-user-drag: none;
 			font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 		}
 		#canvas { display: block; }
@@ -177,17 +179,90 @@
 				<span id="status-pct">0%</span>
 			</div>
 			<div id="status-notice"></div>
-			<div class="zju-keys">键鼠操作：WASD 移动 · 左键 射击/建造 · 右键 拆块/开镜 · E 互动 · Tab 背包 · Esc/P 暂停</div>
+			<div class="zju-keys">键鼠操作：WASD 移动 · 左键 射击/建造 · 单击右键(或Q) 开镜/拆块 · E 互动 · Tab 背包 · Esc/P 暂停</div>
 		</div>
 	</div>
 
 	<script>
-		window.addEventListener('contextmenu', function (e) { e.preventDefault(); }, { passive: false });
-		window.addEventListener('keydown', function (e) {
-			if (e.code === 'Tab' || e.code === 'F1' || e.code === 'F3' || (e.code === 'Space' && e.target === document.body)) {
-				e.preventDefault();
+		window.__zjuRmbDown = false;
+		window.__zjuLostLockDuringRmb = false;
+		window.__zjuWantsPointerLock = false;
+		(function () {
+			const canvas = document.getElementById('canvas');
+			function tryLockPointer() {
+				if (!window.__zjuWantsPointerLock || document.pointerLockElement === canvas) return;
+				try {
+					const p = canvas.requestPointerLock();
+					if (p && typeof p.catch === 'function') p.catch(function () {});
+				} catch (_e) {}
 			}
-		}, { passive: false });
+			function onCanvasPointer(e) {
+				if (document.activeElement !== canvas) canvas.focus();
+				if (e.button === 2) {
+					const isDown = (e.type === 'mousedown' || e.type === 'pointerdown');
+					window.__zjuRmbDown = isDown;
+					e.preventDefault();
+					if (!isDown && window.__zjuLostLockDuringRmb && window.__zjuWantsPointerLock) {
+						tryLockPointer();
+					}
+				} else if (e.button === 1) {
+					e.preventDefault();
+				} else if (e.button === 0 && (e.type === 'mousedown' || e.type === 'pointerdown')) {
+					if (window.__zjuWantsPointerLock && document.pointerLockElement !== canvas) {
+						tryLockPointer();
+					}
+				}
+			}
+			window.addEventListener('contextmenu', function (e) { e.preventDefault(); }, { capture: true, passive: false });
+			window.addEventListener('auxclick', function (e) { if (e.button !== 0) e.preventDefault(); }, { capture: true, passive: false });
+			window.addEventListener('dragstart', function (e) { e.preventDefault(); }, { capture: true, passive: false });
+			window.addEventListener('selectstart', function (e) { e.preventDefault(); }, { capture: true, passive: false });
+			canvas.addEventListener('mousedown', onCanvasPointer, { capture: true, passive: false });
+			canvas.addEventListener('mouseup', onCanvasPointer, { capture: true, passive: false });
+			canvas.addEventListener('pointerdown', onCanvasPointer, { capture: true, passive: false });
+			canvas.addEventListener('pointerup', onCanvasPointer, { capture: true, passive: false });
+			window.addEventListener('mouseup', function (e) {
+				if (e.button === 2) {
+					window.__zjuRmbDown = false;
+					if (window.__zjuLostLockDuringRmb && window.__zjuWantsPointerLock) {
+						tryLockPointer();
+					}
+				}
+			}, { capture: true, passive: false });
+			window.addEventListener('wheel', function (e) { e.preventDefault(); }, { capture: true, passive: false });
+			window.addEventListener('blur', function () { window.__zjuRmbDown = false; });
+			document.addEventListener('pointerlockchange', function () {
+				if (document.pointerLockElement !== canvas && window.__zjuRmbDown) {
+					window.__zjuLostLockDuringRmb = true;
+				}
+			});
+			document.addEventListener('fullscreenchange', function () {
+				if (document.fullscreenElement && navigator.keyboard && typeof navigator.keyboard.lock === 'function') {
+					navigator.keyboard.lock([
+						'KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','KeyR','KeyT','KeyV','KeyB','KeyP','KeyM','KeyH',
+						'Tab','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','AltLeft','AltRight',
+						'Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','F1','F3'
+					]).catch(function () {});
+				}
+			});
+
+			// Prevent all browser shortcut/focus/search/scroll conflicts while inside the game, EXCEPT Escape & F5/F11/F12/Refresh!
+			function isAllowedBrowserKey(e) {
+				if (e.code === 'Escape' || e.code === 'F5' || e.code === 'F11' || e.code === 'F12') return true;
+				if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyR' || (e.shiftKey && e.code === 'KeyI'))) return true;
+				return false;
+			}
+			window.addEventListener('keydown', function (e) {
+				if (!isAllowedBrowserKey(e)) {
+					e.preventDefault();
+				}
+			}, { capture: true, passive: false });
+			window.addEventListener('keyup', function (e) {
+				if (e.code === 'AltLeft' || e.code === 'AltRight' || e.code === 'F10' || e.code === 'ContextMenu') {
+					e.preventDefault();
+				}
+			}, { capture: true, passive: false });
+		}());
 	</script>
 	<script src="$GODOT_URL"></script>
 	<script>

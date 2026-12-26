@@ -27,6 +27,7 @@ var _combo_count: int = 0
 var _combo_timer: float = 0.0
 var _is_web := false
 var _web_pointer_armed := false
+var _web_want_lock_cached := false
 var _web_unload_cb: Variant = null
 
 
@@ -96,8 +97,17 @@ func _freeze(frozen: bool) -> void:
 		node.process_mode = Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_INHERIT
 
 
+func _sync_web_want_lock(want: bool) -> void:
+	if not _is_web or _web_want_lock_cached == want:
+		return
+	_web_want_lock_cached = want
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		JavaScriptBridge.eval("window.__zjuWantsPointerLock = %s;" % ("true" if want else "false"), true)
+
+
 func _show_home() -> void:
 	_web_pointer_armed = false
+	_sync_web_want_lock(false)
 	_suspended = _playing and not is_game_over
 	var data := storage.snapshot(self) if _suspended else storage.read()
 	var note := ""
@@ -116,6 +126,7 @@ func _show_home() -> void:
 
 func _enter_game() -> void:
 	_web_pointer_armed = false
+	_sync_web_want_lock(true)
 	menu.hide()
 	player.camera.make_current()
 	player.show()
@@ -341,15 +352,27 @@ func _process(delta: float) -> void:
 		return
 
 	if _is_web:
+		_sync_web_want_lock(not player.ui_modal_open and not is_game_over)
 		if player.ui_modal_open:
 			_web_pointer_armed = false
 		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_web_pointer_armed = true
 		elif _web_pointer_armed:
-			# Browser intercepts the first Esc to exit Pointer Lock; pause & save to Home seamlessly.
 			_web_pointer_armed = false
-			_show_home()
-			return
+			# Check if a browser-level Right-Drag Mouse Gesture (e.g. Edge) stole Pointer Lock instead of Esc!
+			var gesture_stole := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+			if not gesture_stole and OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+				gesture_stole = (JavaScriptBridge.eval("Boolean(window.__zjuLostLockDuringRmb || window.__zjuRmbDown)", true) == true)
+				JavaScriptBridge.eval("window.__zjuLostLockDuringRmb = false;", true)
+			if gesture_stole:
+				if player._is_holding_gun():
+					player._ads_toggled = true
+					player._ads_rmb_down = false
+				hud.show_toast("提示：浏览器开启了按住右键手势，持枪【单击右键】或按【Q】即可开镜瞄准！点击画面恢复视角", Color(1.0, 0.86, 0.42))
+			else:
+				# Genuine Esc / tab-switch exit -> pause & save to Home seamlessly.
+				_show_home()
+				return
 
 	_save_cd -= delta
 	if _save_cd <= 0.0:
@@ -452,6 +475,7 @@ func _finish_run(reason: String) -> void:
 		return
 	facilities.close()
 	is_game_over = true
+	_sync_web_want_lock(false)
 	sfx.set_bgm_mode("", false)
 	_freeze(true)
 	if not _capture_mode and FileAccess.file_exists(storage.path):
