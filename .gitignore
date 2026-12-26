@@ -1,0 +1,18 @@
+# Godot 4 自动生成的缓存与导入目录（CI 会通过 --import 自动重建）
+godot/.godot/
+
+# 本地导出的网页/可执行文件构建产物
+build/
+
+# 本地运行存档与临时文件
+*.save
+*.tmp
+*.log
+
+# 自动化测试生成的实机截图目录（部署网页不需要，可大幅减小上传体积；如需将截图纳入仓库可注释下一行）
+screenshots/
+
+# 操作系统缩略图缓存
+.DS_Store
+Thumbs.db
+Desktop.ini

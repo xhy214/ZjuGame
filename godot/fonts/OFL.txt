@@ -1,0 +1,9 @@
+Font License Notice (SIL Open Font License 1.1)
+================================================
+ui_sans_sc.ttf is a static subset derived from Noto Sans SC.
+gate_serif_sc.ttf is a static subset derived from Noto Serif SC.
+
+© 2017-2023 Adobe (http://www.adobe.com/).
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1. This Font Software is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the SIL Open Font License for the specific language, permissions and limitations governing your use of this Font Software.
+Full SIL Open Font License 1.1 text: https://openfontlicense.org/

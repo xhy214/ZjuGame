@@ -1,0 +1,94 @@
+name: Build and Deploy Web Game to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.8-stable"
+  GODOT_TEMPLATE_DIR: "4.8.stable"
+
+jobs:
+  build-web:
+    name: Export Godot 4.8 Web (WebGL 2)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot 4.8 binary & Web export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/godot-bin
+            ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATE_DIR }}
+          key: godot-${{ env.GODOT_VERSION }}-web-v1
+
+      - name: Download Godot 4.8 & Web export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/godot-bin ~/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}
+
+          BASE_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          FALLBACK_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
+
+          echo "Downloading Godot ${GODOT_VERSION} Linux headless binary..."
+          curl -fL --retry 3 "${BASE_URL}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip \
+            || curl -fL --retry 3 "${FALLBACK_URL}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q -o /tmp/godot.zip -d /tmp/godot-bin
+          chmod +x "/tmp/godot-bin/Godot_v${GODOT_VERSION}_linux.x86_64"
+          rm -f /tmp/godot.zip
+
+          echo "Downloading Godot ${GODOT_VERSION} export templates..."
+          curl -fL --retry 3 "${BASE_URL}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz \
+            || curl -fL --retry 3 "${FALLBACK_URL}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -q -o -j /tmp/templates.tpz "templates/web*" "templates/version.txt" \
+            -d ~/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}
+          rm -f /tmp/templates.tpz
+
+      - name: Import assets & export Web build
+        run: |
+          set -euo pipefail
+          GODOT_BIN="/tmp/godot-bin/Godot_v${GODOT_VERSION}_linux.x86_64"
+          mkdir -p build/web
+
+          "${GODOT_BIN}" --headless --path godot --import
+          "${GODOT_BIN}" --headless --path godot --export-release "Web" "../build/web/index.html"
+
+          test -f build/web/index.html
+          touch build/web/.nojekyll
+          ls -lh build/web
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Web artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build-web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
