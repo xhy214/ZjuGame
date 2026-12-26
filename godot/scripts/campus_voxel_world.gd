@@ -26,6 +26,7 @@ var world_env: WorldEnvironment = null
 var env: Environment = null
 var sky_mat: ProceduralSkyMaterial = null
 var sun_light: DirectionalLight3D = null
+var fill_light: DirectionalLight3D = null
 var street_lights: Array[OmniLight3D] = []
 var interior_lights: Array[OmniLight3D] = []
 var _is_compat_renderer: bool = false
@@ -142,6 +143,15 @@ func _setup_shader_pack_sky_and_lighting() -> void:
 	sun_light.light_energy = 0.78 if _is_compat_renderer else 1.55
 	sun_light.rotation_degrees = Vector3(-48.0, 34.0, 0.0)
 	add_child(sun_light)
+
+	# Shadowless opposing-hemisphere fill light prevents back-facing walls from collapsing into pitch black at night.
+	fill_light = DirectionalLight3D.new()
+	fill_light.shadow_enabled = false
+	fill_light.light_color = Color(0.74, 0.84, 0.98)
+	fill_light.light_energy = 0.20 if _is_compat_renderer else 0.24
+	fill_light.rotation_degrees = Vector3(-34.0, -146.0, 0.0)
+	add_child(fill_light)
+
 	if _is_compat_renderer:
 		env.ambient_light_sky_contribution = 0.45
 		env.ambient_light_energy = 0.62
@@ -172,22 +182,32 @@ func update_day_night_lighting(is_night: bool, phase_ratio: float) -> void:
 
 	var day_top := Color(0.20, 0.50, 0.86)
 	var day_hor := Color(0.50, 0.71, 0.89)
-	var night_top := Color(0.05, 0.08, 0.16)
-	var night_hor := Color(0.11, 0.16, 0.27)
+	var night_top := Color(0.08, 0.13, 0.25)
+	var night_hor := Color(0.16, 0.23, 0.38)
 
 	perimeter_mist.set_shader_parameter("night", night_amt)
 	sky_mat.sky_top_color = day_top.lerp(night_top, night_amt)
 	sky_mat.sky_horizon_color = day_hor.lerp(night_hor, night_amt)
-	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color.darkened(0.35)
+	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color.darkened(0.28)
+	sky_mat.ground_bottom_color = Color(0.22, 0.30, 0.22).lerp(Color(0.14, 0.19, 0.28), night_amt)
 
-	env.ambient_light_color = Color(0.62, 0.68, 0.78).lerp(Color(0.20, 0.26, 0.38), night_amt)
-	env.ambient_light_energy = lerpf(0.62 if _is_compat_renderer else 0.88, 0.48 if _is_compat_renderer else 0.52, night_amt)
-	env.fog_light_color = Color(0.52, 0.70, 0.84).lerp(Color(0.08, 0.12, 0.20), night_amt)
+	var day_sky_contrib := 0.45 if _is_compat_renderer else 0.74
+	env.ambient_light_sky_contribution = lerpf(day_sky_contrib, 0.18, night_amt)
+	env.ambient_light_color = Color(0.62, 0.68, 0.78).lerp(Color(0.32, 0.41, 0.60), night_amt)
+	env.ambient_light_energy = lerpf(0.62 if _is_compat_renderer else 0.88, 0.42 if _is_compat_renderer else 0.50, night_amt)
+	env.fog_light_color = Color(0.52, 0.70, 0.84).lerp(Color(0.09, 0.14, 0.24), night_amt)
 
-	sun_light.light_color = Color(1.0, 0.95, 0.85).lerp(Color(0.56, 0.70, 0.95), night_amt)
-	sun_light.light_energy = lerpf(0.78 if _is_compat_renderer else 1.18, 0.42 if _is_compat_renderer else 0.45, night_amt)
-	var pitch := lerpf(-52.0, -24.0, phase_ratio) if not is_night else -38.0
-	sun_light.rotation_degrees = Vector3(pitch, 34.0 + phase_ratio * 55.0, 0.0)
+	sun_light.light_color = Color(1.0, 0.95, 0.85).lerp(Color(0.60, 0.74, 0.98), night_amt)
+	sun_light.light_energy = lerpf(0.76 if _is_compat_renderer else 1.16, 0.42 if _is_compat_renderer else 0.48, night_amt)
+	var pitch := lerpf(-52.0, -28.0, phase_ratio) if not is_night else -42.0
+	var yaw := (30.0 + phase_ratio * 42.0) if not is_night else lerpf(-28.0, 28.0, phase_ratio)
+	sun_light.rotation_degrees = Vector3(pitch, yaw, 0.0)
+
+	if fill_light != null:
+		# Nearly horizontal (-9 deg) at night so back-facing vertical walls receive full silver-blue bounce without over-brightening the flat lawn!
+		fill_light.light_color = Color(0.74, 0.84, 0.98).lerp(Color(0.50, 0.65, 0.94), night_amt)
+		fill_light.light_energy = lerpf(0.16 if _is_compat_renderer else 0.20, 0.31 if _is_compat_renderer else 0.35, night_amt)
+		fill_light.rotation_degrees = Vector3(lerpf(-28.0, -9.0, night_amt), yaw - 180.0, 0.0)
 
 	var lamps_on := night_amt > 0.35
 	for sl in street_lights:
@@ -917,7 +937,7 @@ func remove_player_block(cell: Vector3i, broken_by_monster: bool = false) -> Str
 	var col := Color(0.66, 0.30, 0.22) if item_id == "red_brick" else Color(0.58, 0.60, 0.62)
 	spawn_voxel_debris(wpos, col, 12 if broken_by_monster else 6)
 	if sfx != null:
-		sfx.play("block_break" if broken_by_monster else "block_place", -3.5, 0.85 if broken_by_monster else 1.15)
+		sfx.play("block_break" if broken_by_monster else "block_remove", -3.2, randf_range(0.94, 1.06))
 	return item_id
 
 
@@ -1153,6 +1173,8 @@ func _tick_functional_blocks(delta: float) -> void:
 				if shocked > 0:
 					cd_w = 0.50
 					spawn_voxel_debris(bpos, Color(0.35, 0.88, 1.0), 3)
+					if sfx != null:
+						sfx.play("zap_shock", -6.5, randf_range(0.95, 1.08))
 					wire_to_wear.append(cell)
 			entry["cd"] = cd_w
 

@@ -50,11 +50,12 @@ func open(data: Dictionary, note: String = "") -> void:
 	_home()
 
 
-func _exit_tree() -> void:
-	for host in _detail_cache.values():
-		if is_instance_valid(host) and host.get_parent() == null:
-			host.free()
-	_detail_cache.clear()
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for host in _detail_cache.values():
+			if is_instance_valid(host) and host.get_parent() == null:
+				host.free()
+		_detail_cache.clear()
 
 
 func _detach_cached_detail() -> void:

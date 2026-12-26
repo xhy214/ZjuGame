@@ -156,5 +156,5 @@ func craft(id:String):
 		player.give_item(id,1)
 	player.select_hotbar_slot(player.active_slot)
 	player.stats_changed.emit()
-	game.sfx.play("checkout_scan",-4,0.9)
+	game.sfx.play("forge_clang", -2.5, randf_range(0.96, 1.04))
 	refresh("强化完成" if upgrade else "制造完成")

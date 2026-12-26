@@ -19,9 +19,12 @@ var _capture_mode: bool = false
 var menu := preload("res://scripts/home_menu.gd").new()
 var storage := preload("res://scripts/run_save.gd").new()
 var facilities := preload("res://scripts/facilities.gd").new()
+const COMBO_PITCHES := [1.0, 1.122, 1.260, 1.498, 1.682, 2.0]
 var _playing := false
 var _suspended := false
 var _save_cd := 30.0
+var _combo_count: int = 0
+var _combo_timer: float = 0.0
 var _is_web := false
 var _web_pointer_armed := false
 var _web_unload_cb: Variant = null
@@ -106,6 +109,8 @@ func _show_home() -> void:
 	player.hide()
 	hud.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if not _capture_mode:
+		sfx.set_bgm_mode("bgm_day", false)
 	menu.open(data, note)
 
 
@@ -135,6 +140,7 @@ func _resume_game() -> void:
 	if not suspended:
 		_start_new_run()
 		storage.restore(self, menu.saved)
+	sfx.set_bgm_mode("bgm_night" if is_night else "bgm_day", is_night and phase_time_left < 22.0)
 	menu.saved = {}
 
 
@@ -193,6 +199,8 @@ func _begin_daytime(day_num: int) -> void:
 	phase_time_left = GameConfig.DAY_DURATION
 	_clear_monsters()
 	world.update_day_night_lighting(false, 0.0)
+	if not _capture_mode:
+		sfx.set_bgm_mode("bgm_day", false)
 	if day_num == 1:
 		hud.show_toast("紫金港沦陷，校门洞开。入夜前在草坪筑起防线！", Color("ffd778"))
 		return
@@ -205,8 +213,10 @@ func _begin_nighttime() -> void:
 	_spawn_cd = 1.2
 	_night_spawned_count = 0
 	_close_all_modals()
-	world.update_day_night_lighting(true, 1.0)
+	world.update_day_night_lighting(true, 0.0)
 	sfx.play("night_siren", -2.5, 1.0)
+	if not _capture_mode:
+		sfx.set_bgm_mode("bgm_night", false)
 	hud.show_toast("校门失守！守住基地 01:30", Color(1.0, 0.44, 0.38))
 
 
@@ -244,6 +254,7 @@ func _open_market_shop() -> void:
 	player.ui_modal_open = true
 	hud.set_shop_open(true)
 	if not _capture_mode:
+		sfx.play("npc_hello", -4.5, randf_range(0.97, 1.05), 350)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -315,6 +326,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_skip_day_to_night()
 		elif kc == KEY_H or kc == KEY_F1:
 			hud.toggle_help_overlay()
+		elif kc == KEY_M:
+			var muted := sfx.toggle_bgm_mute()
+			hud.show_toast("背景音乐：已静音 [M]" if muted else "背景音乐：已开启 [M]", Color(0.82, 0.92, 1.0))
 		elif kc == KEY_F3:
 			hud.toggle_f3_debug()
 
@@ -346,14 +360,21 @@ func _process(delta: float) -> void:
 	var elapsed_ratio := clampf(1.0 - phase_time_left / total_dur, 0.0, 1.0)
 	world.update_day_night_lighting(is_night, elapsed_ratio)
 
+	if _combo_timer > 0.0:
+		_combo_timer -= delta
+		if _combo_timer <= 0.0:
+			_combo_count = 0
+
 	if is_night:
+		if not _capture_mode and phase_time_left < 22.0:
+			sfx.set_bgm_mode("bgm_night", true)
 		_tick_night_spawner(delta)
 		if phase_time_left <= 0.0:
 			# Survived the 1.5-minute night!
 			var bonus := 50 + current_day * 15
 			player.coins += bonus
 			player.stats_changed.emit()
-			sfx.play("sleep_chime", -2.0, 1.15)
+			sfx.play("dawn_bell", -2.0, 1.0)
 			_begin_daytime(current_day + 1)
 			_save_run()
 			hud.show_toast("守夜奖励 +¥%d  %s" % [bonus,facilities.notice()], Color(0.45, 1.0, 0.65))
@@ -413,7 +434,11 @@ func _spawn_monster(mtype: String, pos: Vector3) -> ModernMonster:
 func _on_monster_died(_m: ModernMonster, reward: int, _pos: Vector3) -> void:
 	player.coins += reward
 	player.kills += 1
-	sfx.play("coin", -8.0, randf_range(0.96, 1.12))
+	var step_idx := mini(COMBO_PITCHES.size() - 1, _combo_count)
+	var c_pitch: float = float(COMBO_PITCHES[step_idx])
+	_combo_count += 1
+	_combo_timer = 3.8
+	sfx.play("coin", -5.5, c_pitch)
 	player.stats_changed.emit()
 
 
@@ -427,6 +452,7 @@ func _finish_run(reason: String) -> void:
 		return
 	facilities.close()
 	is_game_over = true
+	sfx.set_bgm_mode("", false)
 	_freeze(true)
 	if not _capture_mode and FileAccess.file_exists(storage.path):
 		if not storage.clear():

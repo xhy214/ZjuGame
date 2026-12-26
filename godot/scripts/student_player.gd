@@ -299,7 +299,10 @@ func get_active_item_id() -> String:
 
 
 func select_hotbar_slot(idx: int) -> void:
+	var prev := active_slot
 	active_slot = clampi(idx, 0, 8)
+	if active_slot != prev and sfx != null and is_inside_tree() and visible:
+		sfx.play("slot_tick", -11.5, 0.94 + float(active_slot) * 0.022, 25)
 	_reload_timer = 0.0
 	_rebuild_held_3d_item()
 	inventory_changed.emit()
@@ -311,6 +314,8 @@ func select_hotbar_slot(idx: int) -> void:
 var _tp_held_cache: Dictionary = {}
 var _fp_held_cache: Dictionary = {}
 var _wireframe_mat_cur: Material = null
+var _step_cd: float = 0.0
+var _fall_speed_cached: float = 0.0
 
 
 func _rebuild_held_3d_item() -> void:
@@ -544,12 +549,16 @@ func _physics_process(delta: float) -> void:
 		if _reload_timer <= 0.0:
 			_finish_gun_reload()
 
-	if not is_on_floor():
+	var was_on_floor := is_on_floor()
+	if not was_on_floor:
+		_fall_speed_cached = velocity.y
 		velocity.y -= (RISE_GRAVITY if velocity.y > 0 else FALL_GRAVITY) * delta
 
 	if not ui_modal_open:
-		if Input.is_physical_key_pressed(KEY_SPACE) and is_on_floor():
+		if Input.is_physical_key_pressed(KEY_SPACE) and was_on_floor:
 			velocity.y = JUMP_VEL
+			if sfx != null:
+				sfx.play("jump_pop", -6.5, randf_range(0.96, 1.05), 80)
 
 		var iv := Vector2.ZERO
 		if Input.is_physical_key_pressed(KEY_W):
@@ -571,7 +580,14 @@ func _physics_process(delta: float) -> void:
 			velocity.x = move_dir.x * spd
 			velocity.z = move_dir.z * spd
 			_walk_t += delta * (14.0 if sprinting else 10.0)
+			if was_on_floor:
+				_step_cd -= delta
+				if _step_cd <= 0.0:
+					_step_cd = 0.24 if sprinting else 0.35
+					if sfx != null:
+						sfx.play("step_run", -9.0 if sprinting else -11.0, randf_range(1.04, 1.14) if sprinting else randf_range(0.93, 1.03), 60)
 		else:
+			_step_cd = minf(_step_cd, 0.08)
 			velocity.x = move_toward(velocity.x, 0.0, 48.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 48.0 * delta)
 
@@ -591,6 +607,9 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, 48.0 * delta)
 
 	move_and_slide()
+	if not was_on_floor and is_on_floor() and _fall_speed_cached < -2.4 and sfx != null:
+		sfx.play("land_thud", -6.5, randf_range(0.95, 1.05), 80)
+		_fall_speed_cached = 0.0
 	# Elevated builds can clear the wall. Keep players and their camera inside.
 	global_position.x = clampf(global_position.x,GameConfig.BUILD_MIN_X+0.34,GameConfig.BUILD_MAX_X+0.66)
 	global_position.z = minf(global_position.z,33.66)
@@ -889,7 +908,8 @@ func _eat_active_food(iid: String, cfg: Dictionary) -> void:
 			buff_tough_timer = maxf(buff_tough_timer, bsec)
 		"haste":
 			buff_haste_timer = maxf(buff_haste_timer, bsec)
-	sfx.play("eat_food", -2.5, 1.05)
+	var sfx_eat := "drink_americano" if iid == "drink_americano" else "eat_food"
+	sfx.play(sfx_eat, -2.5, 1.0)
 	consume_active_item(1)
 	stats_changed.emit()
 	toast_requested.emit("已享用【%s】！恢复 %.0f 生命并获得状态加成" % [String(cfg["name"]), heal_amt], Color(0.45, 1.0, 0.62))
@@ -937,7 +957,7 @@ func _finish_gun_reload() -> void:
 		if reserve_ammo > 0 and can_load > 0:
 			gun_clips[iid] = int(gun_clips[iid]) + can_load
 			reserve_ammo = maxi(0, reserve_ammo - can_load * ammo_use)
-	sfx.play("reload", -3.5, 1.18)
+	sfx.play("reload_done", -3.2, 1.0)
 	stats_changed.emit()
 
 
@@ -960,6 +980,7 @@ func _fire_weapon(iid: String, cfg: Dictionary) -> void:
 		var reach := float(cfg["range"])
 		var dmg := weapon_damage(iid)
 		var kb := float(cfg["knockback"])
+		var hit_any := false
 		for m in get_tree().get_nodes_in_group("monster"):
 			if not is_instance_valid(m) or m.get("is_dead") == true:
 				continue
@@ -969,6 +990,9 @@ func _fire_weapon(iid: String, cfg: Dictionary) -> void:
 				if mn.has_method("take_hit"):
 					mn.take_hit(dmg, fwd * kb + Vector3(0, 2.2, 0))
 					hit_confirmed.emit(mn.global_position + Vector3(0, 1.4, 0), dmg, false)
+					hit_any = true
+		if hit_any:
+			sfx.play("bat_hit", -2.5, randf_range(0.97, 1.05))
 		return
 
 	# Gun Firing!
@@ -993,6 +1017,8 @@ func _fire_weapon(iid: String, cfg: Dictionary) -> void:
 	var cam_basis := camera.global_transform.basis
 	var muzzle_pt := (fp_hand_anchor.global_position if first_person_mode else tp_hand_anchor.global_position) + (-cam_basis.z * 0.45)
 
+	var hit_body := false
+	var hit_head := false
 	for _p in range(pellets):
 		var dir := (-cam_basis.z + cam_basis.x * randf_range(-spread, spread) + cam_basis.y * randf_range(-spread, spread)).normalized()
 		var eye_pt := global_position + Vector3(0, 1.54, 0)
@@ -1016,6 +1042,10 @@ func _fire_weapon(iid: String, cfg: Dictionary) -> void:
 					var final_d := dmg_p * (2.1 if is_head else 1.0)
 					cnode.take_hit(final_d, dir * kb_p, is_head)
 					hit_confirmed.emit(end_pt, final_d, is_head)
+					if is_head:
+						hit_head = true
+					else:
+						hit_body = true
 				elif cnode.is_in_group("player_block"):
 					var pcell: Vector3i = cnode.get_meta("grid_cell")
 					if world.player_blocks.has(pcell) and String(world.player_blocks[pcell]["id"]) == "c4_bomb":
@@ -1024,6 +1054,11 @@ func _fire_weapon(iid: String, cfg: Dictionary) -> void:
 					world.spawn_voxel_debris(end_pt, Color(0.95, 0.86, 0.55), 3)
 
 		world.spawn_tracer(muzzle_pt, end_pt, Color(1.0, 0.88, 0.42))
+
+	if hit_head:
+		sfx.play("headshot_ding", -4.0, randf_range(0.98, 1.04))
+	elif hit_body:
+		sfx.play("hit_tick", -6.5, randf_range(0.95, 1.06))
 
 	if int(gun_clips[iid]) <= 0:
 		start_gun_reload()
@@ -1036,7 +1071,7 @@ func take_damage(amount: float) -> void:
 	var mult := 0.75 if buff_tough_timer > 0.0 else 1.0
 	hp = maxf(0.0, hp - amount * mult)
 	_recoil_t = minf(1.0, _recoil_t + 0.35)
-	sfx.play("block_hit", -3.0, 0.75)
+	sfx.play("player_oof", -3.0, randf_range(0.96, 1.05), 140)
 	stats_changed.emit()
 	if hp <= 0.0:
 		is_dead = true

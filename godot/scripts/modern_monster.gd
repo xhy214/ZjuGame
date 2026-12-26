@@ -115,7 +115,7 @@ func setup(p_type: String, day_num: int, spawn_pos: Vector3, p_player: StudentPl
 
 	_build_zju_monster_visuals()
 	_anim_t = randf() * TAU
-	_bark_cd = randf_range(1.5, 5.0)
+	_bark_cd = randf_range(0.7, 2.8)
 
 
 func setup_preview(kind: String) -> void:
@@ -257,11 +257,8 @@ func _physics_process(delta: float) -> void:
 		_atk_cd -= delta
 	_bark_cd -= delta
 	if _bark_cd <= 0.0 and sfx != null:
-		_bark_cd = randf_range(4.5, 8.5)
-		if mtype == "qizhen_goose":
-			sfx.play("goose_honk", -9.0, randf_range(0.95, 1.15))
-		elif mtype == "ebike_rider":
-			sfx.play("ebike_horn", -10.0, randf_range(0.98, 1.08))
+		_bark_cd = randf_range(4.2, 8.2)
+		_play_voice_cue()
 
 	_swing_t = move_toward(_swing_t, 0.0, delta * 4.5)
 	_kb_vel = _kb_vel.move_toward(Vector3.ZERO, delta * 24.0)
@@ -302,6 +299,8 @@ func _physics_process(delta: float) -> void:
 			_atk_cd = 0.85
 			_swing_t = 1.0
 			world.damage_player_block(block_cell, attack)
+			if randf() < 0.36:
+				_play_voice_cue(-2.0, 1.07)
 	elif chasing_player and flat_dist <= 1.60 * body_scale and absf(to_t.y) < 1.85:
 		velocity.x = _kb_vel.x
 		velocity.z = _kb_vel.z
@@ -309,6 +308,8 @@ func _physics_process(delta: float) -> void:
 			_atk_cd = 0.95
 			_swing_t = 1.0
 			player_ref.take_damage(attack)
+			if randf() < 0.45:
+				_play_voice_cue(-1.5, 1.08)
 	elif world.within_base_reach(global_position) or (not chasing_player and global_position.distance_to(CampusVoxelWorld.DORM_GATE_POS) <= 2.1):
 		velocity.x = _kb_vel.x
 		velocity.z = _kb_vel.z
@@ -316,6 +317,8 @@ func _physics_process(delta: float) -> void:
 			_atk_cd = 0.95
 			_swing_t = 1.0
 			world.damage_dorm(attack)
+			if randf() < 0.35:
+				_play_voice_cue(-2.0, 1.06)
 	else:
 		velocity.x = dir.x * spd + _kb_vel.x
 		velocity.z = dir.z * spd + _kb_vel.z
@@ -450,6 +453,28 @@ func set_health(value: float) -> void:
 	_hp_bg.visible = hp < max_hp
 	_hp_fill.visible = hp < max_hp
 	_hp_fill.scale.x = clampf(hp / maxf(1.0, max_hp), 0.04, 1.0)
+
+
+func _play_voice_cue(vol_add: float = 0.0, pitch_mul: float = 1.0) -> void:
+	if sfx == null:
+		return
+	match mtype:
+		"cc98_senior":
+			sfx.play("senior_ddl", -9.0 + vol_add, randf_range(0.94, 1.07) * pitch_mul, 450)
+		"qizhen_goose":
+			sfx.play("goose_honk", -8.0 + vol_add, randf_range(0.95, 1.10) * pitch_mul, 400)
+		"ebike_rider":
+			sfx.play("ebike_horn", -9.0 + vol_add, randf_range(0.98, 1.05) * pitch_mul, 420)
+		"cc98":
+			sfx.play("cc98_chirp", -9.5 + vol_add, randf_range(0.95, 1.08) * pitch_mul, 450)
+		"502":
+			sfx.play("error_502", -9.2 + vol_add, randf_range(0.96, 1.04) * pitch_mul, 450)
+		"course":
+			sfx.play("course_buzz", -9.0 + vol_add, randf_range(0.96, 1.05) * pitch_mul, 480)
+		"twelve_run":
+			sfx.play("run_whistle", -9.8 + vol_add, randf_range(0.97, 1.05) * pitch_mul, 450)
+		"laohe_boar":
+			sfx.play("boar_grunt", -8.0 + vol_add, randf_range(0.93, 1.06) * pitch_mul, 420)
 
 
 func _die() -> void:
