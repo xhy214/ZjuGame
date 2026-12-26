@@ -10,7 +10,7 @@ const MUTED := Color("546372")
 const GUIDE := {
 	"course": ["选课系统", "你没选上它，它倒是选中了你。"],
 	"twelve_run": ["十二分钟跑", "以前是你绕着操场跑，现在轮到操场追你了。"],
-	"cc98_senior": ["赶DDL学长", "“再给我五分钟，这次真的能交。”"],
+	"ddl_warrior": ["DDL战士", "左手电脑盾，右手键盘剑，今晚谁也别想拦他交稿。"],
 	"qizhen_goose": ["启真湖大鹅", "启真湖边，它有自己的通行规则。"],
 	"ebike_rider": ["狂飙小电驴", "07:58，离早八还有两分钟，包子才咬第一口。"],
 	"cc98": ["CC98", "本来只想吃个瓜，一刷新，自己上了十大。"],
@@ -368,14 +368,18 @@ func _preview(parent: Control, kind: String, small: bool) -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 2.8 if kind != "qizhen_goose" else 2.15
 	var y := 0.76 if kind == "qizhen_goose" else 1.0
-	if kind in ["502", "ebike_rider", "laohe_boar", "cc98", "twelve_run", "course"]:
+	if kind in ["ddl_warrior", "502", "ebike_rider", "laohe_boar", "cc98", "twelve_run", "course"]:
 		var ambient := Environment.new()
 		ambient.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		ambient.ambient_light_color = Color("d8eaff")
 		ambient.ambient_light_energy = 0.45
 		cam.environment = ambient
 		light.light_energy = 0.85
-		if kind == "course":
+		if kind == "ddl_warrior":
+			cam.size = 2.48 if small else 2.42
+			cam.position = Vector3(-3.1, 2.35, -5.2)
+			y = 1.02
+		elif kind == "course":
 			cam.size = 2.43
 			cam.position = Vector3(-2.65,2.46,-5.3)
 			y = 0.9
@@ -398,7 +402,7 @@ func _preview(parent: Control, kind: String, small: bool) -> void:
 			y = 0.8
 			cam.position = Vector3(-1.25, y + 0.85, -4)
 	else:
-		cam.position = Vector3(-2.2 if kind == "cc98_senior" else 2.2, y+1.15, -4)
+		cam.position = Vector3(2.2, y+1.15, -4)
 	cam.look_at(Vector3(0, y, 0))
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if small:

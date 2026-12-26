@@ -1,6 +1,7 @@
 extends CharacterBody3D
 class_name ModernMonster
 
+const DDL_SCENE := preload("res://scenes/ddl_warrior.scn")
 const STUDY_SCENE := preload("res://scenes/502.scn")
 const COURSE_SCENE := preload("res://scenes/course.scn")
 const TRACK_SCENE := preload("res://scenes/twelve_run.scn")
@@ -11,7 +12,7 @@ const GOOSE_SCENE := preload("res://scenes/qizhen_goose.scn")
 
 signal died(monster: ModernMonster, coins_reward: int, pos: Vector3)
 
-var mtype: String = "cc98_senior"
+var mtype: String = "ddl_warrior"
 var is_dead: bool = false
 
 var max_hp: float = 78.0
@@ -59,6 +60,13 @@ var _study: Node3D
 var _blue_book: Node3D
 var _red_book: Node3D
 var _papers: Array[Node3D] = []
+var _ddl_head: Node3D
+var _ddl_clock: Node3D
+var _ddl_shield: Node3D
+var _ddl_sword: Node3D
+var _ddl_sword_rot: Vector3
+var _ddl_shield_rot: Vector3
+var _ddl_clock_rot: Vector3
 var _hp_bg: MeshInstance3D = null
 var _hp_fill: MeshInstance3D = null
 
@@ -83,7 +91,7 @@ func setup(p_type: String, day_num: int, spawn_pos: Vector3, p_player: StudentPl
 	collision_layer = 2
 	collision_mask = CampusVoxelWorld.LAYER_STATIC_WORLD
 
-	var cfg: Dictionary = GameConfig.MONSTERS.get(mtype, GameConfig.MONSTERS["cc98_senior"])
+	var cfg: Dictionary = GameConfig.MONSTERS.get(mtype, GameConfig.MONSTERS["ddl_warrior"])
 	var day_mult := 1.0 + float(day_num - 1) * 0.12
 	max_hp = float(cfg["hp"]) * day_mult
 	hp = max_hp
@@ -203,50 +211,25 @@ func _build_zju_monster_visuals() -> void:
 			_signal_icon = _terminal.get_node("Signal")
 
 		_:
-			# 【赶DDL学长】(White Lab Coat / ZJU Tee + Black Glasses + Blue-Screen Laptop!)
-			_build_humanoid_base(Color(0.18, 0.22, 0.32), Color(0.92, 0.94, 0.97))
-			# ZJU Blue lanyard & ID badge on chest!
-			VoxelProps.add_part(model_root, Vector3(0, 1.20, -0.145), Vector3(0.14, 0.20, 0.02), Color(0.12, 0.42, 0.86))
-			# Black-rimmed glasses on head
-			VoxelProps.add_part(model_root, Vector3(0, 1.72, -0.25), Vector3(0.44, 0.08, 0.03), Color(0.10, 0.10, 0.12))
-			# Glowing Blue-Screen Laptop held forward between hands!
-			VoxelProps.add_part(arm_r, Vector3(-0.36, -0.06, -0.56), Vector3(0.46, 0.04, 0.32), Color(0.24, 0.26, 0.30))
-			VoxelProps.add_part(arm_r, Vector3(-0.36, 0.14, -0.70), Vector3(0.46, 0.32, 0.04), Color(0.14, 0.46, 0.96), 2.2)
+			# 【DDL战士】(Laptop Buckler Shield + Mechanical Keyboard Greatsword + 23:59 Shoulder Countdown!)
+			top_bar_y = 2.18
+			var warrior := DDL_SCENE.instantiate()
+			model_root.add_child(warrior)
+			leg_l = warrior.get_node("LegL")
+			leg_r = warrior.get_node("LegR")
+			_ddl_head = warrior.get_node("Head")
+			_ddl_clock = warrior.get_node("Clock")
+			_ddl_shield = warrior.get_node("ShieldArm")
+			_ddl_sword = warrior.get_node("SwordArm")
+			_ddl_sword_rot = _ddl_sword.rotation
+			_ddl_shield_rot = _ddl_shield.rotation
+			_ddl_clock_rot = _ddl_clock.rotation
 
 	# Show the health bar only after damage.
 	_hp_bg = VoxelProps.add_part(model_root, Vector3(0, top_bar_y, 0), Vector3(0.92, 0.09, 0.05), Color(0.10, 0.12, 0.15))
 	_hp_fill = VoxelProps.add_part(model_root, Vector3(0, top_bar_y, 0), Vector3(0.88, 0.11, 0.07), Color(0.94, 0.24, 0.22), 1.4)
 	_hp_bg.visible = false
 	_hp_fill.visible = false
-
-
-func _build_humanoid_base(pants_col: Color, shirt_col: Color) -> void:
-	leg_l = Node3D.new()
-	leg_l.position = Vector3(-0.12, 0.72, 0)
-	model_root.add_child(leg_l)
-	VoxelProps.add_part(leg_l, Vector3(0, -0.36, 0), Vector3(0.22, 0.72, 0.22), pants_col)
-
-	leg_r = Node3D.new()
-	leg_r.position = Vector3(0.12, 0.72, 0)
-	model_root.add_child(leg_r)
-	VoxelProps.add_part(leg_r, Vector3(0, -0.36, 0), Vector3(0.22, 0.72, 0.22), pants_col)
-
-	VoxelProps.add_part(model_root, Vector3(0, 1.09, 0), Vector3(0.50, 0.74, 0.27), shirt_col)
-
-	var head_mi := MeshInstance3D.new()
-	head_mi.mesh = McTextures.make_head_mesh(Vector3(0.48, 0.48, 0.48), "zombie_face", Color(0.18, 0.19, 0.18))
-	head_mi.position = Vector3(0, 1.70, 0)
-	model_root.add_child(head_mi)
-
-	arm_l = Node3D.new()
-	arm_l.position = Vector3(-0.36, 1.38, 0)
-	model_root.add_child(arm_l)
-	VoxelProps.add_part(arm_l, Vector3(0, -0.10, -0.28), Vector3(0.20, 0.20, 0.64), shirt_col)
-
-	arm_r = Node3D.new()
-	arm_r.position = Vector3(0.36, 1.38, 0)
-	model_root.add_child(arm_r)
-	VoxelProps.add_part(arm_r, Vector3(0, -0.10, -0.28), Vector3(0.20, 0.20, 0.64), shirt_col)
 
 
 func _physics_process(delta: float) -> void:
@@ -407,6 +390,14 @@ func _animate_limbs(delta: float) -> void:
 		leg_r.position.z = -0.5 * 0.029 - swing * 0.12
 		leg_l.position.y = 9 * 0.029 + maxf(lift, 0.0) * 0.065
 		leg_r.position.y = 9 * 0.029 + maxf(-lift, 0.0) * 0.065
+	elif _ddl_sword != null:
+		var strike := sin(PI * _swing_t)
+		leg_l.rotation.x = stride * 0.85
+		leg_r.rotation.x = -stride * 0.85
+		_ddl_sword.rotation = _ddl_sword_rot + Vector3(1.12 * strike - 0.16 * stride, -0.18 * strike, 0.14 * strike)
+		_ddl_shield.rotation = _ddl_shield_rot + Vector3(0.14 * stride - 0.18 * strike, 0.22 * strike, 0.0)
+		_ddl_head.rotation.x = 0.07 * sin(_anim_t * 1.4) + 0.18 * strike
+		_ddl_clock.rotation = _ddl_clock_rot + Vector3(0.0, 0.0, 0.09 * sin(_anim_t * 2.6))
 	elif leg_l != null and leg_r != null:
 		leg_l.rotation.x = stride
 		leg_r.rotation.x = -stride
@@ -459,7 +450,7 @@ func _play_voice_cue(vol_add: float = 0.0, pitch_mul: float = 1.0) -> void:
 	if sfx == null:
 		return
 	match mtype:
-		"cc98_senior":
+		"ddl_warrior":
 			sfx.play("senior_ddl", -9.0 + vol_add, randf_range(0.94, 1.07) * pitch_mul, 450)
 		"qizhen_goose":
 			sfx.play("goose_honk", -8.0 + vol_add, randf_range(0.95, 1.10) * pitch_mul, 400)

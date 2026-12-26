@@ -252,8 +252,8 @@ const MARKET_SHOP_ITEMS: Array[Dictionary] = [
 
 # 浙大校园特色现代怪物表（已优化前期爽快度与血量梯度）
 const MONSTERS: Dictionary = {
-	"cc98_senior": {
-		"name": "赶DDL学长",
+	"ddl_warrior": {
+		"name": "DDL战士",
 		"hp": 46.0,
 		"speed": 2.30,
 		"attack": 8.0,

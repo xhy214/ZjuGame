@@ -37,6 +37,8 @@ func read() -> Dictionary:
 	for monster in data.monsters:
 		if monster.kind == "civil_breacher":
 			monster.kind = "cc98"
+		elif monster.kind == "cc98_senior":
+			monster.kind = "ddl_warrior"
 		if not GameConfig.MONSTERS.has(monster.kind):
 			return {}
 	return data

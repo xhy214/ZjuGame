@@ -1066,7 +1066,7 @@ func _make_coin_clink() -> AudioStreamWAV:
 # 6. All 8 ZJU Iconic Monster Voices ("配音")
 # ---------------------------------------------------------------------------
 func _make_senior_ddl_voice() -> AudioStreamWAV:
-	# 赶DDL学长: Frantic mechanical keyboard burst ("哒哒哒哒！") + exhausted vocal sigh ("呃啊…")
+	# DDL战士: Frantic mechanical keyboard burst ("哒哒哒哒！") + battle sigh ("呃啊…")
 	var n := int(0.42 * MIX_RATE)
 	var buf := PackedFloat32Array()
 	buf.resize(n)

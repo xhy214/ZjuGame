@@ -428,7 +428,7 @@ func _tick_night_spawner(delta: float) -> void:
 		_spawn_cd = base_interval
 
 	# Progressive Monster Roster Unlock by Night!
-	var pool: Array[String] = ["cc98_senior", "cc98_senior", "cc98_senior", "qizhen_goose"]
+	var pool: Array[String] = ["ddl_warrior", "ddl_warrior", "ddl_warrior", "qizhen_goose"]
 	if current_day >= 2:
 		pool.append("ebike_rider")
 		pool.append("502")
@@ -623,7 +623,7 @@ func _run_capture_views_sequence() -> void:
 		_spawn_monster("ebike_rider", Vector3(0.0, 0.05, -12.6)),
 		_spawn_monster("cc98", Vector3(1.6, 0.05, -11.8)),
 		_spawn_monster("laohe_boar", Vector3(-0.3, 0.05, -14.2)),
-		_spawn_monster("cc98_senior", Vector3(2.8, 0.05, -13.2))
+		_spawn_monster("ddl_warrior", Vector3(2.8, 0.05, -13.2))
 	]
 	for zm in m_list:
 		zm.model_root.rotation.y = PI # Face South (+Z) toward the defense wall & camera!
