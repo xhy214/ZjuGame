@@ -279,7 +279,7 @@ func _build_mc_wireframe_cursor() -> void:
 func toggle_perspective_mode() -> void:
 	first_person_mode = not first_person_mode
 	_apply_camera_mode_visibility()
-	toast_requested.emit("视角切换：" + ("MC 第一人称视角 (精细拿取/搭方块)" if first_person_mode else "MC 第三人称越肩视角"), Color(0.65, 0.92, 1.0))
+	toast_requested.emit("视角切换：" + ("第一人称视角 (精细拿取/搭方块)" if first_person_mode else "第三人称越肩视角"), Color(0.65, 0.92, 1.0))
 
 
 func _apply_camera_mode_visibility() -> void:

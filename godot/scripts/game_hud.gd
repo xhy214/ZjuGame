@@ -638,7 +638,7 @@ func _build_l3_help_and_f3() -> void:
 	_root.add_child(_help_panel)
 
 	var hl := Label.new()
-	hl.text = "【操作按键速查 · 按 H 隐藏】\n• WASD / Shift / Space：移动、冲刺、跳跃\n• 1~9 / 滚轮：切换底部快捷栏\n• 左键：射击 / 摆放 1×1 方块 / 享用食堂餐品\n• 右键：无损拆除自家方块 / 枪械开镜\n• E：找超市收银员买道具 / 大食堂打饭 / 宿舍睡觉\n• Tab (或 B)：打开随身背包整理物品\n• V：切换第三/第一人称  |  R：换弹\n• T：跳过白天入夜  |  Esc / P：暂停并保存\n• F3：MC 坐标帧率调试"
+	hl.text = "【操作按键速查 · 按 H 隐藏】\n• WASD / Shift / Space：移动、冲刺、跳跃\n• 1~9 / 滚轮：切换底部快捷栏\n• 左键：射击 / 摆放 1×1 方块 / 享用食堂餐品\n• 右键：无损拆除自家方块 / 枪械开镜\n• E：找超市收银员买道具 / 大食堂打饭 / 宿舍睡觉\n• Tab (或 B)：打开随身背包整理物品\n• V：切换第三/第一人称  |  R：换弹\n• T：跳过白天入夜  |  Esc / P：暂停并保存\n• F3：坐标与帧率调试"
 	_style_outlined_label(hl, 12, Color(0.90, 0.94, 0.98), 2)
 	_help_panel.add_child(hl)
 
@@ -719,7 +719,7 @@ func _process(delta: float) -> void:
 			var gp := player.global_position
 			var pmode := "First-Person" if player.first_person_mode else "Third-Person"
 			var ph_name := "Night Horde" if _is_night_cached else "Daytime Prep"
-			_f3_lbl.text = "ZJU Campus Night Defense (MC 1x1x1 Voxel)\nFPS: %d  |  Camera: %s [V]\nXYZ: %.2f / %.2f / %.2f\nDay %d (%s)  |  Player Blocks: %d  |  Kills: %d" % [
+			_f3_lbl.text = "ZJU Campus Night Defense\nFPS: %d  |  Camera: %s [V]\nXYZ: %.2f / %.2f / %.2f\nDay %d (%s)  |  Player Blocks: %d  |  Kills: %d" % [
 				Engine.get_frames_per_second(), pmode, gp.x, gp.y, gp.z,
 				_day_cached, ph_name, world.player_blocks.size(), player.kills
 			]
