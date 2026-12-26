@@ -67,6 +67,9 @@ var _atk_cd: float = 0.0
 var _swing_t: float = 0.0
 var _bark_cd: float = 2.0
 var _kb_vel: Vector3 = Vector3.ZERO
+var _hit_punch: float = 0.0
+
+static var _capsule_cache: Dictionary = {}
 
 
 func setup(p_type: String, day_num: int, spawn_pos: Vector3, p_player: StudentPlayer, p_world: CampusVoxelWorld, p_sfx: SfxManager) -> void:
@@ -90,17 +93,22 @@ func setup(p_type: String, day_num: int, spawn_pos: Vector3, p_player: StudentPl
 	body_scale = float(cfg["scale"])
 
 	var cs := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
-	cap.radius = (0.42 if mtype in ["laohe_boar", "ebike_rider"] else 0.34) * body_scale
-	cap.height = (1.35 if mtype in ["qizhen_goose", "laohe_boar"] else 1.76) * body_scale
-	if mtype == "course":
-		cap.radius = 0.52
-	elif mtype == "twelve_run":
-		cap.radius = 0.47
-		cap.height = 1.42
-	elif mtype == "502":
-		cap.radius = 0.42 * body_scale
-		cap.height = 1.44 * body_scale
+	var cap: CapsuleShape3D
+	if _capsule_cache.has(mtype):
+		cap = _capsule_cache[mtype]
+	else:
+		cap = CapsuleShape3D.new()
+		cap.radius = (0.42 if mtype in ["laohe_boar", "ebike_rider"] else 0.34) * body_scale
+		cap.height = (1.35 if mtype in ["qizhen_goose", "laohe_boar"] else 1.76) * body_scale
+		if mtype == "course":
+			cap.radius = 0.52
+		elif mtype == "twelve_run":
+			cap.radius = 0.47
+			cap.height = 1.42
+		elif mtype == "502":
+			cap.radius = 0.42 * body_scale
+			cap.height = 1.44 * body_scale
+		_capsule_cache[mtype] = cap
 	cs.shape = cap
 	cs.position = Vector3(0, cap.height * 0.5, 0)
 	add_child(cs)
@@ -412,6 +420,12 @@ func _animate_limbs(delta: float) -> void:
 		arm_l.rotation.x = -stride * 0.20 + smash * 0.6
 		arm_r.rotation.x = stride * 0.20 + smash
 
+	if _hit_punch > 0.0:
+		_hit_punch = move_toward(_hit_punch, 0.0, delta * 10.0)
+		var sx := body_scale * (1.0 + _hit_punch * 0.08)
+		var sy := body_scale * (1.0 - _hit_punch * 0.08)
+		model_root.scale = Vector3(sx, sy, sx)
+
 	if _hp_bg.visible and player_ref != null and player_ref.camera != null:
 		var cp := player_ref.camera.global_position
 		_hp_bg.look_at(Vector3(cp.x, _hp_bg.global_position.y, cp.z), Vector3.UP)
@@ -424,10 +438,8 @@ func take_hit(dmg: float, knockback: Vector3, _is_headshot: bool = false) -> voi
 	set_health(hp - maxf(1.0, dmg))
 	_kb_vel += knockback / body_scale
 	_kb_vel.y = 0.0
-
+	_hit_punch = 1.0
 	model_root.scale = Vector3(body_scale * 1.08, body_scale * 0.92, body_scale * 1.08)
-	var tw := create_tween()
-	tw.tween_property(model_root, "scale", Vector3.ONE * body_scale, 0.10)
 
 	if hp <= 0.0:
 		_die()

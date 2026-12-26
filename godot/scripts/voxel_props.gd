@@ -1,12 +1,22 @@
 extends RefCounted
 class_name VoxelProps
 
+static var _box_cache: Dictionary = {}
+
+
+static func _get_box_mesh(sz: Vector3) -> BoxMesh:
+	var key := Vector3i(roundi(sz.x * 1000.0), roundi(sz.y * 1000.0), roundi(sz.z * 1000.0))
+	if _box_cache.has(key):
+		return _box_cache[key]
+	var bm := BoxMesh.new()
+	bm.size = sz
+	_box_cache[key] = bm
+	return bm
+
 
 static func add_part(parent: Node3D, pos: Vector3, sz: Vector3, col: Color, glow: float = 0.0, alpha: float = 1.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sz
-	mi.mesh = bm
+	mi.mesh = _get_box_mesh(sz)
 	mi.position = pos
 	mi.material_override = McTextures.get_flat_mat(col, glow, alpha)
 	parent.add_child(mi)

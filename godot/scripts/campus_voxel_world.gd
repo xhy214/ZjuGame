@@ -44,8 +44,25 @@ var _canteen_chef_arms: Array[Node3D] = []
 var _npc_anim_t: float = 0.0
 
 var sfx: SfxManager = null
-var _particles: Array[Dictionary] = []
 var _cube_mesh: BoxMesh = null
+var _solid_block_shape: BoxShape3D = null
+var _trap_block_shape: BoxShape3D = null
+var _solid_crack_mesh: BoxMesh = null
+var _trap_crack_mesh: BoxMesh = null
+var _trap_cells: Dictionary = {}
+
+const TRACER_POOL_SIZE: int = 24
+const DEBRIS_POOL_SIZE: int = 128
+var _tracer_pool: Array[MeshInstance3D] = []
+var _tracer_timers := PackedFloat32Array()
+var _tracer_cursor: int = 0
+var _debris_pool: Array[MeshInstance3D] = []
+var _debris_vel := PackedVector3Array()
+var _debris_life := PackedFloat32Array()
+var _debris_cursor: int = 0
+var _debris_active: int = 0
+var _warmup_node: Node3D = null
+var _warmup_frames: int = 0
 
 
 func setup(p_sfx: SfxManager) -> void:
@@ -70,6 +87,7 @@ func setup(p_sfx: SfxManager) -> void:
 	_furnish_market_interior()
 	_build_campus_signs_and_streetlamps()
 	add_child(preload("res://scripts/campus_trim.gd").new())
+	_init_shared_block_resources_and_pools()
 
 
 # ---------------------------------------------------------------------------
@@ -427,6 +445,9 @@ func _bake_static_chunk_with_smooth_ao() -> void:
 			continue
 
 		for f_idx in range(6):
+			# Ground slab cells (y == -1) only expose their top walkable surface (y == 0).
+			if cell.y == -1 and f_idx != 0:
+				continue
 			var spec: Array = face_specs[f_idx]
 			var n_i: Vector3i = spec[0]
 			var nb_cell := cell + n_i
@@ -467,16 +488,20 @@ func _bake_static_chunk_with_smooth_ao() -> void:
 
 			# Flip quad diagonal when needed to avoid AO interpolation anisotropy (classic MC fix!)
 			var tri_indices: Array = [0, 1, 2, 0, 2, 3] if (ao_vals[0] + ao_vals[2] >= ao_vals[1] + ao_vals[3]) else [1, 2, 3, 1, 3, 0]
+			var add_to_trimesh := (cell.y >= 0)
 			for idx in tri_indices:
 				st.set_normal(nrm)
 				st.set_color(v_col[idx])
 				st.set_uv(uvs[idx])
 				st.add_vertex(v_pos[idx])
-				col_faces.append(v_pos[idx])
+				if add_to_trimesh:
+					col_faces.append(v_pos[idx])
 
 	var final_mesh := ArrayMesh.new()
 	for tk in surf_tools.keys():
-		(surf_tools[tk] as SurfaceTool).commit(final_mesh)
+		var st_done := surf_tools[tk] as SurfaceTool
+		st_done.index()
+		st_done.commit(final_mesh)
 
 	_static_mesh_inst = MeshInstance3D.new()
 	_static_mesh_inst.name = "StaticCampusChunk"
@@ -488,6 +513,15 @@ func _bake_static_chunk_with_smooth_ao() -> void:
 	_static_body = StaticBody3D.new()
 	_static_body.name = "StaticCampusCollider"
 	_static_body.collision_layer = LAYER_STATIC_WORLD
+	# Single analytic BoxShape3D for the entire flat y == -1 ground slab ([-21..21] x [-1..0] x [-44..35]),
+	# cutting ConcavePolygonShape3D triangle count by >75% for fast Web/Desktop physics!
+	var floor_cs := CollisionShape3D.new()
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(42.0, 1.0, 79.0)
+	floor_cs.shape = floor_box
+	floor_cs.position = Vector3(0.0, -0.5, -4.5)
+	_static_body.add_child(floor_cs)
+
 	var cs := CollisionShape3D.new()
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(col_faces)
@@ -820,48 +854,36 @@ func place_player_block(cell: Vector3i, item_id: String) -> bool:
 	var max_hp := float(cfg["hp"])
 	var world_center := Vector3(float(cell.x) + 0.5, float(cell.y), float(cell.z) + 0.5)
 
-	var root_node: Node3D
+	var root_node := StaticBody3D.new()
+	root_node.add_to_group("player_block")
+	root_node.set_meta("grid_cell", cell)
+	var cs := CollisionShape3D.new()
 	if is_solid:
-		var sb := StaticBody3D.new()
-		sb.collision_layer = LAYER_PLAYER_BLOCK
-		sb.add_to_group("player_block")
-		sb.set_meta("grid_cell", cell)
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = Vector3.ONE
-		cs.shape = bs
+		root_node.collision_layer = LAYER_PLAYER_BLOCK
+		cs.shape = _solid_block_shape
 		cs.position = Vector3(0, 0.5, 0)
-		sb.add_child(cs)
-		root_node = sb
 	else:
-		var sb_ns := StaticBody3D.new()
 		# Non-blocking traps still have layer 4 so player can right-click dismantle or shoot C4!
-		sb_ns.collision_layer = LAYER_INTERACTABLE
-		sb_ns.add_to_group("player_block")
-		sb_ns.set_meta("grid_cell", cell)
-		var cs2 := CollisionShape3D.new()
-		var bs2 := BoxShape3D.new()
-		bs2.size = Vector3(0.9, 0.48, 0.9)
-		cs2.shape = bs2
-		cs2.position = Vector3(0, 0.24, 0)
-		sb_ns.add_child(cs2)
-		root_node = sb_ns
+		root_node.collision_layer = LAYER_INTERACTABLE
+		cs.shape = _trap_block_shape
+		cs.position = Vector3(0, 0.24, 0)
+	root_node.add_child(cs)
 
 	root_node.position = world_center
 	_player_blocks_root.add_child(root_node)
 
 	if item_id == "wire_trap":
 		root_node.add_child(VoxelProps.build_wire_trap_model())
+		_trap_cells[cell] = true
 	elif item_id == "c4_bomb":
 		root_node.add_child(VoxelProps.build_c4_model())
+		_trap_cells[cell] = true
 	else:
 		VoxelProps.add_tex_part(root_node, Vector3(0, 0.5, 0), Vector3.ONE, cfg["tex_top"], cfg["tex_side"], cfg["tex_bot"])
 
-	# MC Crack Damage Overlay Shell (1.012x1.012x1.012)
+	# Crack Damage Overlay Shell (shared mesh)
 	var crack_mi := MeshInstance3D.new()
-	var cbm := BoxMesh.new()
-	cbm.size = Vector3(1.014, 1.014, 1.014) if is_solid else Vector3(0.94, 0.50, 0.94)
-	crack_mi.mesh = cbm
+	crack_mi.mesh = _solid_crack_mesh if is_solid else _trap_crack_mesh
 	crack_mi.position = Vector3(0, 0.5 if is_solid else 0.25, 0)
 	crack_mi.visible = false
 	crack_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -890,6 +912,7 @@ func remove_player_block(cell: Vector3i, broken_by_monster: bool = false) -> Str
 	if is_instance_valid(entry["root"]):
 		entry["root"].queue_free()
 	player_blocks.erase(cell)
+	_trap_cells.erase(cell)
 
 	var col := Color(0.66, 0.30, 0.22) if item_id == "red_brick" else Color(0.58, 0.60, 0.62)
 	spawn_voxel_debris(wpos, col, 12 if broken_by_monster else 6)
@@ -948,6 +971,7 @@ func detonate_c4_at_cell(cell: Vector3i) -> void:
 	if is_instance_valid(entry["root"]):
 		entry["root"].queue_free()
 	player_blocks.erase(cell)
+	_trap_cells.erase(cell)
 
 	var center := Vector3(float(cell.x) + 0.5, float(cell.y) + 0.5, float(cell.z) + 0.5)
 	if sfx != null:
@@ -1003,6 +1027,7 @@ func clear_all_player_blocks() -> void:
 		if is_instance_valid(e["root"]):
 			e["root"].queue_free()
 	player_blocks.clear()
+	_trap_cells.clear()
 
 
 func within_base_reach(pos:Vector3) -> bool:
@@ -1030,7 +1055,59 @@ func reset_dorm() -> void:
 # ---------------------------------------------------------------------------
 # 7. Active Functional Blocks Tick (Electric Wire, C4) & Debris
 # ---------------------------------------------------------------------------
+func _init_shared_block_resources_and_pools() -> void:
+	_solid_block_shape = BoxShape3D.new()
+	_solid_block_shape.size = Vector3.ONE
+	_trap_block_shape = BoxShape3D.new()
+	_trap_block_shape.size = Vector3(0.9, 0.48, 0.9)
+	_solid_crack_mesh = BoxMesh.new()
+	_solid_crack_mesh.size = Vector3(1.014, 1.014, 1.014)
+	_trap_crack_mesh = BoxMesh.new()
+	_trap_crack_mesh.size = Vector3(0.94, 0.50, 0.94)
+
+	_tracer_timers.resize(TRACER_POOL_SIZE)
+	for i in TRACER_POOL_SIZE:
+		var tmi := MeshInstance3D.new()
+		tmi.mesh = _cube_mesh
+		tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tmi.visible = false
+		_fx_root.add_child(tmi)
+		_tracer_pool.append(tmi)
+		_tracer_timers[i] = 0.0
+
+	_debris_vel.resize(DEBRIS_POOL_SIZE)
+	_debris_life.resize(DEBRIS_POOL_SIZE)
+	for i in DEBRIS_POOL_SIZE:
+		var dmi := MeshInstance3D.new()
+		dmi.mesh = _cube_mesh
+		dmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dmi.visible = false
+		_fx_root.add_child(dmi)
+		_debris_pool.append(dmi)
+		_debris_vel[i] = Vector3.ZERO
+		_debris_life[i] = 0.0
+
+	# Sub-surface WebGL 2 shader warmup cluster inside Home Menu camera frustum (occluded below y=0 grass!)
+	_warmup_node = Node3D.new()
+	_warmup_node.position = Vector3(-11.0, -0.35, -20.0)
+	add_child(_warmup_node)
+	var warm_mats := McTextures.prewarm_combat_materials()
+	for i in warm_mats.size():
+		var wmi := MeshInstance3D.new()
+		wmi.mesh = _cube_mesh
+		wmi.scale = Vector3.ONE * 0.05
+		wmi.position.x = float(i) * 0.08
+		wmi.material_override = warm_mats[i]
+		wmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_warmup_node.add_child(wmi)
+
+
 func _process(delta: float) -> void:
+	if _warmup_node != null:
+		_warmup_frames += 1
+		if _warmup_frames >= 3:
+			_warmup_node.queue_free()
+			_warmup_node = null
 	_npc_anim_t += delta
 	if _market_npc_arm != null and is_instance_valid(_market_npc_arm):
 		_market_npc_arm.rotation.x = 0.34 + sin(_npc_anim_t * 2.4) * 0.11
@@ -1039,10 +1116,13 @@ func _process(delta: float) -> void:
 		if carm != null and is_instance_valid(carm):
 			carm.rotation.x = 0.30 + sin(_npc_anim_t * 2.1 + float(idx) * 1.7) * 0.10
 	_tick_functional_blocks(delta)
+	_tick_tracers(delta)
 	_tick_debris_particles(delta)
 
 
 func _tick_functional_blocks(delta: float) -> void:
+	if _trap_cells.is_empty():
+		return
 	var monsters := get_tree().get_nodes_in_group("monster")
 	if monsters.is_empty():
 		return
@@ -1050,8 +1130,10 @@ func _tick_functional_blocks(delta: float) -> void:
 	var c4_to_detonate: Array[Vector3i] = []
 	var wire_to_wear: Array[Vector3i] = []
 
-	for cell_var in player_blocks.keys():
+	for cell_var in _trap_cells.keys():
 		var cell: Vector3i = cell_var
+		if not player_blocks.has(cell):
+			continue
 		var entry: Dictionary = player_blocks[cell]
 		var bid: String = entry["id"]
 		var bpos := Vector3(float(cell.x) + 0.5, float(cell.y) + 0.5, float(cell.z) + 0.5)
@@ -1091,53 +1173,67 @@ func _tick_functional_blocks(delta: float) -> void:
 
 func spawn_tracer(p0: Vector3, p1: Vector3, col: Color) -> void:
 	var d := p0.distance_to(p1)
-	if d < 0.3:
+	if d < 0.3 or _tracer_pool.is_empty():
 		return
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.035, 0.035, d)
-	mi.mesh = bm
+	var idx := _tracer_cursor
+	_tracer_cursor = (_tracer_cursor + 1) % TRACER_POOL_SIZE
+	var mi := _tracer_pool[idx]
 	mi.material_override = McTextures.get_flat_mat(col, 2.8)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_fx_root.add_child(mi)
 	mi.global_position = (p0 + p1) * 0.5
+	mi.scale = Vector3.ONE
 	mi.look_at(p1, Vector3.UP)
-	var tw := _fx_root.create_tween()
-	tw.tween_interval(0.045)
-	tw.tween_callback(mi.queue_free)
+	mi.scale = Vector3(0.035, 0.035, d)
+	mi.visible = true
+	_tracer_timers[idx] = 0.045
+
+
+func _tick_tracers(delta: float) -> void:
+	for i in TRACER_POOL_SIZE:
+		var rem := _tracer_timers[i]
+		if rem > 0.0:
+			rem -= delta
+			_tracer_timers[i] = rem
+			if rem <= 0.0:
+				_tracer_pool[i].visible = false
 
 
 func spawn_voxel_debris(pos: Vector3, col: Color, count: int = 10) -> void:
-	if _particles.size() > 220:
+	if _debris_pool.is_empty():
+		return
+	if _debris_active > 96:
 		count = mini(count, 4)
 	var mat := McTextures.get_flat_mat(col, 0.4)
 	for _i in range(count):
-		var mi := MeshInstance3D.new()
-		mi.mesh = _cube_mesh
+		var idx := _debris_cursor
+		_debris_cursor = (_debris_cursor + 1) % DEBRIS_POOL_SIZE
+		if _debris_life[idx] <= 0.0:
+			_debris_active += 1
+		var mi := _debris_pool[idx]
 		mi.scale = Vector3.ONE * randf_range(0.11, 0.22)
 		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_fx_root.add_child(mi)
 		mi.global_position = pos + Vector3(randf_range(-0.25, 0.25), randf_range(-0.1, 0.25), randf_range(-0.25, 0.25))
-		_particles.append({
-			"node": mi,
-			"vel": Vector3(randf_range(-4.5, 4.5), randf_range(3.2, 7.2), randf_range(-4.5, 4.5)),
-			"life": randf_range(0.38, 0.72)
-		})
+		mi.rotation = Vector3.ZERO
+		mi.visible = true
+		_debris_vel[idx] = Vector3(randf_range(-4.5, 4.5), randf_range(3.2, 7.2), randf_range(-4.5, 4.5))
+		_debris_life[idx] = randf_range(0.38, 0.72)
 
 
 func _tick_debris_particles(delta: float) -> void:
-	var alive: Array[Dictionary] = []
-	for p in _particles:
-		var n: MeshInstance3D = p["node"]
-		if not is_instance_valid(n):
-			continue
-		var life: float = float(p["life"]) - delta
+	if _debris_active <= 0:
+		return
+	for i in DEBRIS_POOL_SIZE:
+		var life := _debris_life[i]
 		if life <= 0.0:
-			n.queue_free()
 			continue
-		p["life"] = life
-		var v: Vector3 = p["vel"]
+		life -= delta
+		if life <= 0.0:
+			_debris_life[i] = 0.0
+			_debris_pool[i].visible = false
+			_debris_active = maxi(0, _debris_active - 1)
+			continue
+		_debris_life[i] = life
+		var n := _debris_pool[i]
+		var v := _debris_vel[i]
 		v.y -= 22.0 * delta
 		n.global_position += v * delta
 		if n.global_position.y < 0.08:
@@ -1145,8 +1241,6 @@ func _tick_debris_particles(delta: float) -> void:
 			v.y = absf(v.y) * 0.35
 			v.x *= 0.7
 			v.z *= 0.7
-		p["vel"] = v
+		_debris_vel[i] = v
 		n.rotation.x += delta * 6.0
 		n.rotation.y += delta * 5.0
-		alive.append(p)
-	_particles = alive

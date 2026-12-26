@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+	<title>$GODOT_PROJECT_NAME</title>
+	<link rel="preload" href="$GODOT_URL" as="script">
+	<link rel="preload" href="index.wasm" as="fetch" type="application/wasm" crossorigin>
+	<link rel="preload" href="index.pck" as="fetch" crossorigin>
+	<style>
+		* { box-sizing: border-box; }
+		html, body, #canvas {
+			margin: 0;
+			padding: 0;
+			border: 0;
+			width: 100%;
+			height: 100%;
+			background-color: #07192b;
+			overflow: hidden;
+			touch-action: none;
+			user-select: none;
+			-webkit-user-select: none;
+			font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+		}
+		#canvas { display: block; }
+		#canvas:focus { outline: none; }
+
+		#status {
+			position: fixed;
+			inset: 0;
+			z-index: 20;
+			display: flex;
+			flex-direction: column;
+			justify-content: center;
+			align-items: center;
+			background: radial-gradient(circle at 65% 38%, #1a3b5c 0%, #0d2239 52%, #07192b 100%);
+			color: #fff3d4;
+			transition: opacity 0.18s ease-out;
+		}
+		#status.fade-out {
+			opacity: 0;
+			pointer-events: none;
+		}
+		.zju-card {
+			width: min(520px, 88vw);
+			padding: 36px 38px 30px;
+			background: rgba(10, 26, 44, 0.82);
+			border: 2px solid #21486b;
+			border-bottom-width: 6px;
+			border-radius: 10px;
+			box-shadow: 0 20px 50px rgba(0, 0, 0, 0.48);
+		}
+		.zju-eyebrow {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+			color: #ffca55;
+			font-size: 13px;
+			font-weight: 700;
+			letter-spacing: 0.12em;
+			margin-bottom: 12px;
+		}
+		.zju-eyebrow::before {
+			content: "";
+			display: inline-block;
+			width: 28px;
+			height: 4px;
+			background: #ffca55;
+		}
+		.zju-title-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			margin-bottom: 8px;
+		}
+		.zju-title {
+			font-size: clamp(32px, 5vw, 44px);
+			font-weight: 800;
+			line-height: 1.15;
+			color: #fff3d4;
+			text-shadow: 2px 4px 0 #081424;
+		}
+		.zju-title span {
+			color: #ffca55;
+		}
+		.zju-sub {
+			font-size: 15px;
+			color: #d6e2ee;
+			margin-bottom: 26px;
+		}
+		.zju-bar-track {
+			width: 100%;
+			height: 12px;
+			background: #10263d;
+			border: 1px solid #285178;
+			border-radius: 6px;
+			overflow: hidden;
+			margin-bottom: 10px;
+		}
+		#status-bar {
+			width: 4%;
+			height: 100%;
+			background: linear-gradient(90deg, #f3a935, #ffd772);
+			border-radius: 4px;
+			transition: width 0.12s linear;
+		}
+		.zju-meta {
+			display: flex;
+			justify-content: space-between;
+			font-size: 13px;
+			color: #9ab2c9;
+		}
+		#status-pct {
+			color: #ffca55;
+			font-weight: 700;
+			font-variant-numeric: tabular-nums;
+		}
+		.zju-keys {
+			margin-top: 22px;
+			padding-top: 14px;
+			border-top: 1px solid rgba(148, 178, 206, 0.16);
+			font-size: 12px;
+			color: #88a2bc;
+			line-height: 1.6;
+		}
+		#status-notice {
+			display: none;
+			margin-top: 16px;
+			padding: 12px 14px;
+			background: #4d222a;
+			border: 1px solid #a84654;
+			border-radius: 6px;
+			color: #ffe4e8;
+			font-size: 13px;
+			line-height: 1.45;
+		}
+		#zju-mobile-tip {
+			display: none;
+			position: fixed;
+			top: 12px;
+			left: 50%;
+			transform: translateX(-50%);
+			z-index: 9999;
+			background: rgba(20, 46, 70, 0.95);
+			color: #fff3d4;
+			border: 1px solid #ffca55;
+			border-radius: 6px;
+			padding: 8px 14px;
+			font-size: 13px;
+			box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+		}
+		@media (hover: none) and (pointer: coarse) {
+			#zju-mobile-tip { display: block; }
+		}
+	</style>
+	$GODOT_HEAD_INCLUDE
+</head>
+<body>
+	<canvas id="canvas">您的浏览器不支持 HTML5 Canvas，请使用最新版 Chrome / Edge / Firefox / Safari。</canvas>
+
+	<div id="zju-mobile-tip" onclick="this.style.display='none'">提示：本游戏面向电脑浏览器（键鼠 WASD + 鼠标瞄准），请在电脑端打开游玩</div>
+
+	<div id="status">
+		<div class="zju-card">
+			<div class="zju-eyebrow">ZJU / CAMPUS NIGHT DEFENSE</div>
+			<div class="zju-title-row">
+				<div class="zju-title">浙大校园<span>守夜</span></div>
+				<svg width="54" height="54" viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true">
+					<path fill="#ffca55" d="M7 2h4v1h2v1h1v2h-3V5H9V4H7V2zm-2 2h2v2H6v4h1v2h2v1h2v-1h3v2h-1v1h-2v1H7v-1H5v-1H4v-2H3V6h1V4h1z"/>
+					<path fill="#fff3d4" d="M14 3h1v3h-1zM13 4h3v1h-3zM15 10h1v3h-1zM14 11h3v1h-3z"/>
+				</svg>
+			</div>
+			<div class="zju-sub">紫金港沦陷 · 校门洞开，守住基地</div>
+			<div class="zju-bar-track"><div id="status-bar"></div></div>
+			<div class="zju-meta">
+				<span id="status-label">正在连接校园防线...</span>
+				<span id="status-pct">0%</span>
+			</div>
+			<div id="status-notice"></div>
+			<div class="zju-keys">键鼠操作：WASD 移动 · 左键 射击/建造 · 右键 拆块/开镜 · E 互动 · Tab 背包 · Esc/P 暂停</div>
+		</div>
+	</div>
+
+	<script>
+		window.addEventListener('contextmenu', function (e) { e.preventDefault(); }, { passive: false });
+		window.addEventListener('keydown', function (e) {
+			if (e.code === 'Tab' || e.code === 'F1' || e.code === 'F3' || (e.code === 'Space' && e.target === document.body)) {
+				e.preventDefault();
+			}
+		}, { passive: false });
+	</script>
+	<script src="$GODOT_URL"></script>
+	<script>
+		const GODOT_CONFIG = $GODOT_CONFIG;
+		const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+		const engine = new Engine(GODOT_CONFIG);
+
+		(function () {
+			const statusOverlay = document.getElementById('status');
+			const statusBar = document.getElementById('status-bar');
+			const statusLabel = document.getElementById('status-label');
+			const statusPct = document.getElementById('status-pct');
+			const statusNotice = document.getElementById('status-notice');
+
+			function showError(err) {
+				console.error(err);
+				const msg = (err instanceof Error) ? err.message : (typeof err === 'string' ? err : '加载失败，请刷新页面重试。');
+				statusNotice.textContent = msg;
+				statusNotice.style.display = 'block';
+				statusLabel.textContent = '启动遇到问题';
+			}
+
+			const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+			if (missing.length !== 0) {
+				showError('当前浏览器缺少运行所需的 WebGL2 / WebAssembly 特性：\n' + missing.join(', '));
+				return;
+			}
+
+			let lastPct = 0;
+			engine.startGame({
+				onProgress: function (current, total) {
+					if (total > 0 && current > 0) {
+						const ratio = Math.min(1, current / total);
+						const pct = Math.max(lastPct, Math.round(ratio * 100));
+						lastPct = pct;
+						statusBar.style.width = Math.max(4, pct) + '%';
+						statusPct.textContent = pct + '%';
+						if (pct >= 99) {
+							statusLabel.textContent = '正在初始化紫金港场景（首次加载后将自动缓存）...';
+						} else {
+							const mbCur = (current / 1048576).toFixed(1);
+							const mbTot = (total / 1048576).toFixed(1);
+							statusLabel.textContent = '正在加载资源 (' + mbCur + ' / ' + mbTot + ' MB)...';
+						}
+					} else {
+						statusLabel.textContent = '正在加载资源...';
+					}
+				}
+			}).then(function () {
+				statusBar.style.width = '100%';
+				statusPct.textContent = '100%';
+				statusOverlay.classList.add('fade-out');
+				setTimeout(function () { statusOverlay.remove(); }, 200);
+				if ('serviceWorker' in navigator && location.protocol === 'https:') {
+					navigator.serviceWorker.register('./sw.js').catch(function () {});
+				}
+			}, showError);
+		}());
+	</script>
+</body>
+</html>

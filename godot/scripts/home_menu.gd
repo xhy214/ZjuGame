@@ -26,6 +26,8 @@ var status := ""
 var book_open := false
 var detail: Control
 var cards: Array[Button] = []
+var _thumb_cache: Dictionary = {}
+var _detail_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -48,8 +50,23 @@ func open(data: Dictionary, note: String = "") -> void:
 	_home()
 
 
+func _exit_tree() -> void:
+	for host in _detail_cache.values():
+		if is_instance_valid(host) and host.get_parent() == null:
+			host.free()
+	_detail_cache.clear()
+
+
+func _detach_cached_detail() -> void:
+	if is_instance_valid(detail):
+		for child in detail.get_children():
+			if child.has_meta("preview_key"):
+				detail.remove_child(child)
+
+
 func _page(book := false) -> void:
 	if page:
+		_detach_cached_detail()
 		page.hide()
 		page.queue_free()
 	book_open = book
@@ -265,6 +282,7 @@ func _select(i: int) -> void:
 		cards[j].add_theme_stylebox_override("normal",selected if i == j else _style(Color("e3e8da"),Color("b4bba8")))
 		cards[j].add_theme_stylebox_override("hover",selected if i == j else _style(Color("e3e8da"),Color("729085")))
 	if is_instance_valid(detail):
+		_detach_cached_detail()
 		detail.hide()
 		detail.queue_free()
 	detail = Control.new()
@@ -310,9 +328,27 @@ func _step(direction: int) -> void:
 
 
 func _preview(parent: Control, kind: String, small: bool) -> void:
+	if small and _thumb_cache.has(kind):
+		var tr := TextureRect.new()
+		tr.texture = _thumb_cache[kind]
+		tr.position = Vector2(15, 4)
+		tr.size = Vector2(144, 104)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(tr)
+		return
+	if not small and _detail_cache.has(kind) and is_instance_valid(_detail_cache[kind]):
+		var cached_host: SubViewportContainer = _detail_cache[kind]
+		if cached_host.get_parent() != null:
+			cached_host.get_parent().remove_child(cached_host)
+		parent.add_child(cached_host)
+		return
+
 	var host := SubViewportContainer.new()
 	host.position = Vector2(15,4) if small else Vector2(84,0)
 	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not small:
+		host.set_meta("preview_key", kind)
+		_detail_cache[kind] = host
 	parent.add_child(host)
 	var view := SubViewport.new()
 	view.own_world_3d = true
@@ -364,6 +400,13 @@ func _preview(parent: Control, kind: String, small: bool) -> void:
 		cam.position = Vector3(-2.2 if kind == "cc98_senior" else 2.2, y+1.15, -4)
 	cam.look_at(Vector3(0, y, 0))
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if small:
+		RenderingServer.frame_post_draw.connect(func():
+			if is_instance_valid(view) and not _thumb_cache.has(kind):
+				var img := view.get_texture().get_image()
+				if img != null and not img.is_empty():
+					_thumb_cache[kind] = ImageTexture.create_from_image(img)
+		, CONNECT_ONE_SHOT)
 
 
 func _unhandled_input(event: InputEvent) -> void:

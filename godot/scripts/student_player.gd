@@ -274,6 +274,7 @@ func _build_mc_wireframe_cursor() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_wireframe_box.add_child(mi)
 		_wireframe_edges.append(mi)
+	_wireframe_mat_cur = _mat_wire_ok
 
 
 func toggle_perspective_mode() -> void:
@@ -307,25 +308,38 @@ func select_hotbar_slot(idx: int) -> void:
 	active_slot_switched.emit(iname)
 
 
+var _tp_held_cache: Dictionary = {}
+var _fp_held_cache: Dictionary = {}
+var _wireframe_mat_cur: Material = null
+
+
 func _rebuild_held_3d_item() -> void:
 	if _tp_held_visual != null and is_instance_valid(_tp_held_visual):
-		_tp_held_visual.queue_free()
+		_tp_held_visual.visible = false
 		_tp_held_visual = null
 	if _fp_held_visual != null and is_instance_valid(_fp_held_visual):
-		_fp_held_visual.queue_free()
+		_fp_held_visual.visible = false
 		_fp_held_visual = null
 
 	var iid := get_active_item_id()
 	if iid == "":
 		return
 
-	_tp_held_visual = VoxelProps.build_handheld_model(iid)
-	tp_hand_anchor.add_child(_tp_held_visual)
+	if not _tp_held_cache.has(iid) or not is_instance_valid(_tp_held_cache[iid]):
+		var tp_node := VoxelProps.build_handheld_model(iid)
+		tp_hand_anchor.add_child(tp_node)
+		_tp_held_cache[iid] = tp_node
+	_tp_held_visual = _tp_held_cache[iid]
+	_tp_held_visual.visible = true
 
-	_fp_held_visual = VoxelProps.build_handheld_model(iid)
-	_fp_held_visual.scale = Vector3.ONE * 1.15
-	_disable_shadows_rec(_fp_held_visual)
-	fp_hand_anchor.add_child(_fp_held_visual)
+	if not _fp_held_cache.has(iid) or not is_instance_valid(_fp_held_cache[iid]):
+		var fp_node := VoxelProps.build_handheld_model(iid)
+		fp_node.scale = Vector3.ONE * 1.15
+		_disable_shadows_rec(fp_node)
+		fp_hand_anchor.add_child(fp_node)
+		_fp_held_cache[iid] = fp_node
+	_fp_held_visual = _fp_held_cache[iid]
+	_fp_held_visual.visible = true
 
 
 func _disable_shadows_rec(n: Node) -> void:
@@ -751,9 +765,11 @@ func _update_hover_and_mc_wireframe() -> void:
 					show_wire = true
 					_wireframe_box.global_position = Vector3(float(cell.x), float(cell.y), float(cell.z))
 					var ok := world.can_place_player_block(cell, global_position, bool(cfg["solid"]))
-					var m := _mat_wire_ok if ok else _mat_wire_bad
-					for e in _wireframe_edges:
-						e.material_override = m
+					var m: Material = _mat_wire_ok if ok else _mat_wire_bad
+					if _wireframe_mat_cur != m:
+						_wireframe_mat_cur = m
+						for e in _wireframe_edges:
+							e.material_override = m
 		elif iid == "bat":
 			var rhit := _cast_aim_ray(5.5, CampusVoxelWorld.LAYER_STATIC_WORLD | CampusVoxelWorld.LAYER_INTERACTABLE)
 			if not rhit.is_empty():
@@ -762,8 +778,10 @@ func _update_hover_and_mc_wireframe() -> void:
 					var rcell: Vector3i = (rcol as Node).get_meta("grid_cell")
 					show_wire = true
 					_wireframe_box.global_position = Vector3(float(rcell.x), float(rcell.y), float(rcell.z))
-					for e in _wireframe_edges:
-						e.material_override = _mat_wire_bad
+					if _wireframe_mat_cur != _mat_wire_bad:
+						_wireframe_mat_cur = _mat_wire_bad
+						for e in _wireframe_edges:
+							e.material_override = _mat_wire_bad
 
 	_wireframe_box.visible = show_wire
 

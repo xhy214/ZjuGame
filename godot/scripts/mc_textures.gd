@@ -9,6 +9,25 @@ static var _flat_cache: Dictionary = {}
 static var _block_mesh_cache: Dictionary = {}
 
 
+static func prewarm_combat_materials() -> Array[Material]:
+	var mats: Array[Material] = []
+	for tk in ["crate_wood", "red_brick", "concrete_block", "steel_plate", "crack_1", "crack_2", "crack_3", "zombie_face", "student_face", "student_hoodie", "student_jeans"]:
+		get_tex(tk)
+	mats.append(get_mat("crack_1", false))
+	mats.append(get_mat("crack_2", false))
+	mats.append(get_mat("crack_3", false))
+	mats.append(get_mat("crate_wood", false))
+	mats.append(get_mat("concrete_block", false))
+	mats.append(get_mat("steel_plate", false))
+	mats.append(get_flat_mat(Color(1.0, 0.88, 0.42), 2.8)) # Gun tracer emissive
+	mats.append(get_flat_mat(Color(1.0, 0.50, 0.14), 3.0, 0.65)) # C4 blast transparent + emissive
+	mats.append(get_flat_mat(Color(0.66, 0.30, 0.22), 0.4)) # Brick debris
+	mats.append(get_flat_mat(Color(0.58, 0.60, 0.62), 0.4)) # Stone debris
+	mats.append(get_flat_mat(Color(0.95, 0.86, 0.55), 0.4)) # Bullet spark debris
+	mats.append(get_flat_mat(Color(0.35, 0.88, 1.0), 0.4)) # Wire shock spark
+	return mats
+
+
 static func _hash(x: int, y: int, s: int) -> float:
 	var n: int = (x * 374761393 + y * 668265263 + s * 1442695041) & 0x7FFFFFFF
 	n = ((n ^ (n >> 13)) * 1274126177) & 0x7FFFFFFF

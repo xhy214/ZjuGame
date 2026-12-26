@@ -27,6 +27,20 @@ var _dorm_raid_lbl: Label = null
 var _dorm_raid_bar: ProgressBar = null
 var _is_night_cached: bool = false
 var _day_cached: int = 1
+var _clock_sec_cached: int = -1
+var _clock_monsters_cached: int = -1
+var _clock_night_text_cached: int = -1
+var _clock_day_text_cached: int = -1
+var _cached_half_hearts: int = -1
+var _cached_coins: int = -1
+var _cached_reserve_ammo: int = -999
+var _tab_inv_dirty: bool = true
+
+const FLOAT_DMG_POOL_SIZE: int = 24
+var _dmg_lbl_pool: Array[Label] = []
+var _dmg_lbl_timers := PackedFloat32Array()
+var _dmg_lbl_cursor: int = 0
+var _dmg_lbl_active: int = 0
 
 # Center: Crosshair, Hitmarker & Borderless Outlined Hover Prompt
 var _hitmarker_lbl: Label = null
@@ -102,8 +116,21 @@ func setup(p_player: StudentPlayer, p_world: CampusVoxelWorld) -> void:
 	world.dorm_damaged.connect(_on_dorm_damaged)
 
 	_on_dorm_damaged(world.dorm_hp, world.dorm_max_hp)
+	_init_dmg_label_pool()
 	_refresh_all_inventories()
 	_refresh_player_hud()
+
+
+func _init_dmg_label_pool() -> void:
+	_dmg_lbl_timers.resize(FLOAT_DMG_POOL_SIZE)
+	for i in FLOAT_DMG_POOL_SIZE:
+		var l := Label.new()
+		_style_outlined_label(l, 14, Color(1.0, 0.56, 0.48), 3)
+		l.visible = false
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_float_layer.add_child(l)
+		_dmg_lbl_pool.append(l)
+		_dmg_lbl_timers[i] = 0.0
 
 
 func _make_style(bg: Color, border: Color, rad: int = 6, margin: int = 10, bw: int = 2, shadow: int = 3) -> StyleBoxFlat:
@@ -710,6 +737,22 @@ func _process(delta: float) -> void:
 		_fading_item_timer -= delta
 		_fading_item_lbl.modulate.a = clampf(_fading_item_timer / 0.45, 0.0, 1.0)
 
+	if _dmg_lbl_active > 0:
+		for i in FLOAT_DMG_POOL_SIZE:
+			var rem := _dmg_lbl_timers[i]
+			if rem <= 0.0:
+				continue
+			rem -= delta
+			var lbl := _dmg_lbl_pool[i]
+			if rem <= 0.0:
+				_dmg_lbl_timers[i] = 0.0
+				lbl.visible = false
+				_dmg_lbl_active = maxi(0, _dmg_lbl_active - 1)
+			else:
+				_dmg_lbl_timers[i] = rem
+				lbl.position.y -= (32.0 / 0.42) * delta
+				lbl.modulate.a = clampf(rem / 0.42, 0.0, 1.0)
+
 	if player != null:
 		_buff_speed_icon.visible = (player.buff_speed_timer > 0.0)
 		_buff_tough_icon.visible = (player.buff_tough_timer > 0.0)
@@ -728,15 +771,23 @@ func _process(delta: float) -> void:
 func update_clock(day_num: int, is_night: bool, time_left: float, _total_dur: float, active_monsters: int) -> void:
 	_day_cached = day_num
 	_is_night_cached = is_night
-	var mins := int(time_left) / 60
-	var secs := int(time_left) % 60
+	var total_sec := int(time_left)
+	var night_i := 1 if is_night else 0
+	var mon_key := active_monsters if is_night else 0
 
-	if not is_night:
-		_clock_title_lbl.text = "☀ 第 %d 天   %02d:%02d  ·  [T] 入夜" % [day_num, mins, secs]
-		_clock_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.50))
-	else:
-		_clock_title_lbl.text = "🌙 第 %d 夜   %02d:%02d  ·  来袭 %d" % [day_num, mins, secs, active_monsters]
-		_clock_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.48, 0.42))
+	if total_sec != _clock_sec_cached or mon_key != _clock_monsters_cached or night_i != _clock_night_text_cached or day_num != _clock_day_text_cached:
+		_clock_sec_cached = total_sec
+		_clock_monsters_cached = mon_key
+		_clock_day_text_cached = day_num
+		var mins := total_sec / 60
+		var secs := total_sec % 60
+		if not is_night:
+			_clock_title_lbl.text = "☀ 第 %d 天   %02d:%02d  ·  [T] 入夜" % [day_num, mins, secs]
+		else:
+			_clock_title_lbl.text = "🌙 第 %d 夜   %02d:%02d  ·  来袭 %d" % [day_num, mins, secs, active_monsters]
+		if night_i != _clock_night_text_cached:
+			_clock_night_text_cached = night_i
+			_clock_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.48, 0.42) if is_night else Color(1.0, 0.90, 0.50))
 
 	_update_dorm_raid_bar_visibility()
 
@@ -784,21 +835,24 @@ func _refresh_player_hud() -> void:
 	var half_units := clampi(int(round(ratio * 20.0)), 0, 20)
 	if player.hp > 0.0 and half_units == 0:
 		half_units = 1
-	for i in range(10):
-		if half_units >= (i + 1) * 2:
-			_heart_rects[i].texture = McIcons.get_icon("heart_full")
-		elif half_units == i * 2 + 1:
-			_heart_rects[i].texture = McIcons.get_icon("heart_half")
-		else:
-			_heart_rects[i].texture = McIcons.get_icon("heart_empty")
+	if half_units != _cached_half_hearts:
+		_cached_half_hearts = half_units
+		for i in range(10):
+			if half_units >= (i + 1) * 2:
+				_heart_rects[i].texture = McIcons.get_icon("heart_full")
+			elif half_units == i * 2 + 1:
+				_heart_rects[i].texture = McIcons.get_icon("heart_half")
+			else:
+				_heart_rects[i].texture = McIcons.get_icon("heart_empty")
 
-	# 2. Update coins and in-slot ammo
-	_coin_lbl.text = "¥%d" % player.coins
+	# 2. Update coins and in-slot ammo (dirty-checked to avoid redundant CJK reshaping during full-auto fire)
+	if player.coins != _cached_coins or player.reserve_ammo != _cached_reserve_ammo:
+		_cached_coins = player.coins
+		_cached_reserve_ammo = player.reserve_ammo
+		_coin_lbl.text = "¥%d" % player.coins
+		_inv_coin_lbl.text = "一卡通 ¥%d" % player.coins
+		_shop_balance_lbl.text = "校园卡余额: ¥%d  |  备弹: %d" % [player.coins, player.reserve_ammo]
 	_refresh_ammo_indicator()
-
-	# 3. Sync Backpack & Shop Balances
-	_inv_coin_lbl.text = "一卡通 ¥%d" % player.coins
-	_shop_balance_lbl.text = "校园卡余额: ¥%d  |  备弹: %d" % [player.coins, player.reserve_ammo]
 
 
 func _refresh_ammo_indicator() -> void:
@@ -823,15 +877,24 @@ func _refresh_all_inventories() -> void:
 		var entry: Dictionary = player.hotbar[i]
 		_populate_slot_visual(_hotbar_panels[i], _hotbar_icons[i], _hotbar_cnts[i], entry, i == player.active_slot, false)
 
+	if not _tab_backdrop.visible:
+		_tab_inv_dirty = true
+	else:
+		_refresh_tab_modal_slots()
+
+	_refresh_ammo_indicator()
+
+
+func _refresh_tab_modal_slots() -> void:
+	_tab_inv_dirty = false
+	for i in range(9):
+		var entry: Dictionary = player.hotbar[i]
 		var is_picked_hb := (_selected_has_slot and not _selected_is_bp and _selected_idx == i)
 		_populate_slot_visual(_tab_hb_panels[i], _tab_hb_icons[i], _tab_hb_cnts[i], entry, i == player.active_slot, is_picked_hb)
-
 	for j in range(StudentPlayer.BACKPACK_SIZE):
 		var bentry: Dictionary = player.backpack[j]
 		var is_picked_bp := (_selected_has_slot and _selected_is_bp and _selected_idx == j)
 		_populate_slot_visual(_bp_slot_panels[j], _bp_slot_icons[j], _bp_slot_cnts[j], bentry, false, is_picked_bp)
-
-	_refresh_ammo_indicator()
 
 
 func _populate_slot_visual(panel: PanelContainer, icon_tr: TextureRect, cnt_lbl: Label, entry: Dictionary, is_active: bool, is_picked: bool) -> void:
@@ -944,7 +1007,7 @@ func set_tab_open(open: bool) -> void:
 	_tab_backdrop.visible = open
 	_selected_has_slot = false
 	if open and player != null:
-		_refresh_all_inventories()
+		_refresh_tab_modal_slots()
 		_refresh_player_hud()
 		var active_entry := player.get_slot_entry(false, player.active_slot)
 		_set_mc_tooltip_for_item(String(active_entry.get("id", "")), int(active_entry.get("count", 0)))
@@ -963,18 +1026,21 @@ func _on_hit_confirmed(world_pos: Vector3, dmg: float, is_headshot: bool) -> voi
 	_hitmarker_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.22) if is_headshot else Color.WHITE)
 	_hit_timer = 0.12
 
-	if player == null or player.camera == null or player.camera.is_position_behind(world_pos):
+	if player == null or player.camera == null or player.camera.is_position_behind(world_pos) or _dmg_lbl_pool.is_empty():
 		return
 	var sp := player.camera.unproject_position(world_pos)
-	var l := Label.new()
+	var idx := _dmg_lbl_cursor
+	_dmg_lbl_cursor = (_dmg_lbl_cursor + 1) % FLOAT_DMG_POOL_SIZE
+	if _dmg_lbl_timers[idx] <= 0.0:
+		_dmg_lbl_active += 1
+	var l := _dmg_lbl_pool[idx]
 	l.text = ("爆头 -%d" % int(dmg)) if is_headshot else ("-%d" % int(dmg))
-	_style_outlined_label(l, 18 if is_headshot else 14, Color(1.0, 0.86, 0.24) if is_headshot else Color(1.0, 0.56, 0.48), 3)
+	l.add_theme_font_size_override("font_size", 18 if is_headshot else 14)
+	l.add_theme_color_override("font_color", Color(1.0, 0.86, 0.24) if is_headshot else Color(1.0, 0.56, 0.48))
 	l.position = sp + Vector2(randf_range(-14, 14), -14)
-	_float_layer.add_child(l)
-	var tw := create_tween()
-	tw.tween_property(l, "position:y", l.position.y - 32.0, 0.42)
-	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.42)
-	tw.tween_callback(l.queue_free)
+	l.modulate.a = 1.0
+	l.visible = true
+	_dmg_lbl_timers[idx] = 0.42
 
 
 func show_toast(msg: String, col: Color = Color.WHITE) -> void:
