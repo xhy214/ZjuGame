@@ -668,7 +668,7 @@ func _build_l3_help_and_f3() -> void:
 	_root.add_child(_help_panel)
 
 	var hl := Label.new()
-	hl.text = "【操作按键速查 · 按 H 隐藏】\n• WASD / Shift / Space：移动、冲刺、跳跃\n• 1~9 / 滚轮：切换底部快捷栏\n• 左键：射击 / 摆放 1×1 方块 / 享用食堂餐品\n• Q / 中键 / 右键：持枪开镜切换 / 无损拆方块\n• E：超市购物 / 大食堂打饭 / 宿舍睡觉 / 宿舍电脑看热点\n• Tab (或 B)：打开随身背包整理物品\n• V：切换第三/第一人称  |  R：换弹  |  M：背景音乐开关\n• T：跳过白天入夜  |  Esc / P：暂停并保存\n• F3：坐标与帧率调试"
+	hl.text = "【操作按键速查 · 按 H 隐藏】\n• WASD / Shift / Space：移动、冲刺、跳跃\n• 1~9 / 滚轮：切换底部快捷栏\n• 左键：射击 / 摆放 1×1 方块 / 享用食堂餐品\n• X：持枪开镜瞄准切换  |  右键：无损拆除自建方块\n• E：超市购物 / 大食堂打饭 / 宿舍睡觉 / 宿舍电脑看热点\n• Tab (或 B)：打开随身背包整理物品\n• V：切换第三/第一人称  |  R：换弹  |  M：背景音乐开关\n• T：跳过白天入夜  |  Esc / P：暂停并保存\n• F3：坐标与帧率调试"
 	_style_outlined_label(hl, 12, Color(0.90, 0.94, 0.98), 2)
 	_help_panel.add_child(hl)
 

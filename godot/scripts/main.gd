@@ -408,19 +408,11 @@ func _process(delta: float) -> void:
 			_web_pointer_armed = true
 		elif _web_pointer_armed:
 			_web_pointer_armed = false
-			# Check if a browser-level Right-Drag Mouse Gesture (e.g. Edge) stole Pointer Lock instead of Esc!
 			var gesture_stole := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 			if not gesture_stole and OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
 				gesture_stole = (JavaScriptBridge.eval("Boolean(window.__zjuLostLockDuringRmb || window.__zjuRmbDown)", true) == true)
 				JavaScriptBridge.eval("window.__zjuLostLockDuringRmb = false;", true)
-			if gesture_stole:
-				if player._is_holding_gun():
-					player._ads_toggled = not player._ads_toggled
-					player._ads_rmb_down = false
-				else:
-					player._handle_secondary_action()
-				hud.show_toast("检测到浏览器右键手势（如「前进」）：按【Q】或【鼠标中键】可无冲突开镜/拆块！点击画面恢复视角", Color(1.0, 0.86, 0.42))
-			else:
+			if not gesture_stole:
 				# Genuine Esc / tab-switch exit -> pause & save to Home seamlessly.
 				_show_home()
 				return

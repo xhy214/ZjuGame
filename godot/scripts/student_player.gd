@@ -131,7 +131,6 @@ func reset_for_new_game() -> void:
 	_reload_timer = 0.0
 	_fire_cd = 0.0
 	_ads_toggled = false
-	_ads_rmb_down = false
 
 	gun_clips = {"pistol": 18, "shotgun": 8, "rifle": 36}
 
@@ -305,7 +304,6 @@ func select_hotbar_slot(idx: int) -> void:
 	var prev := active_slot
 	active_slot = clampi(idx, 0, 8)
 	_ads_toggled = false
-	_ads_rmb_down = false
 	if active_slot != prev and sfx != null and is_inside_tree() and visible:
 		sfx.play("slot_tick", -11.5, 0.94 + float(active_slot) * 0.022, 25)
 	_reload_timer = 0.0
@@ -322,8 +320,6 @@ var _wireframe_mat_cur: Material = null
 var _step_cd: float = 0.0
 var _fall_speed_cached: float = 0.0
 var _ads_toggled: bool = false
-var _ads_rmb_down: bool = false
-var _ads_press_ms: int = 0
 
 
 func _rebuild_held_3d_item() -> void:
@@ -511,28 +507,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and mb.pressed:
-			if mb.button_index == MOUSE_BUTTON_LEFT:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless" and mb.pressed:
+			if mb.button_index == MOUSE_BUTTON_LEFT or (OS.has_feature("web") and mb.button_index == MOUSE_BUTTON_RIGHT):
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 				return
-			elif OS.has_feature("web") and (mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE):
-				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-				if _is_holding_gun():
-					_ads_toggled = not _ads_toggled
-					_ads_rmb_down = false
-				else:
-					_handle_secondary_action()
-				return
-		if mb.button_index == MOUSE_BUTTON_MIDDLE and mb.pressed:
-			_trigger_conflict_free_secondary()
-			return
-		if mb.button_index == MOUSE_BUTTON_RIGHT and _is_holding_gun():
-			if mb.pressed:
-				_ads_toggled = not _ads_toggled
-				_ads_rmb_down = false
-				if sfx != null:
-					sfx.play("slot_tick", -10.5, 1.18 if _ads_toggled else 0.86, 30)
-			return
 		if mb.pressed:
 			if mb.button_index == MOUSE_BUTTON_LEFT:
 				_handle_primary_action()
@@ -553,8 +531,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				# Don't let the same press reach the scene's close-shop handler.
 				get_viewport().set_input_as_handled()
 				_try_interact_hovered()
-			KEY_Q:
-				_trigger_conflict_free_secondary()
+			KEY_X:
+				if _is_holding_gun():
+					_ads_toggled = not _ads_toggled
+					if sfx != null:
+						sfx.play("slot_tick", -10.5, 1.18 if _ads_toggled else 0.86, 30)
 			KEY_R:
 				start_gun_reload()
 			KEY_V:
@@ -743,9 +724,8 @@ func _is_holding_gun() -> bool:
 func _is_ads_aiming() -> bool:
 	if ui_modal_open or not _is_holding_gun():
 		_ads_toggled = false
-		_ads_rmb_down = false
 		return false
-	return _ads_toggled or _ads_rmb_down
+	return _ads_toggled
 
 
 # ---------------------------------------------------------------------------
@@ -892,22 +872,12 @@ func _handle_primary_action() -> void:
 		_fire_weapon(iid, cfg)
 
 
-func _trigger_conflict_free_secondary() -> void:
-	if _is_holding_gun():
-		_ads_toggled = not _ads_toggled
-		_ads_rmb_down = false
-		if sfx != null:
-			sfx.play("slot_tick", -10.5, 1.18 if _ads_toggled else 0.86, 30)
-	else:
-		_handle_secondary_action()
-
-
 func _handle_secondary_action() -> void:
 	var iid := get_active_item_id()
 	if iid != "" and GameConfig.ITEMS.has(iid):
 		var cfg: Dictionary = GameConfig.ITEMS[iid]
 		if cfg.get("wtype", "") == "gun":
-			return # Guns keep right-button aiming.
+			return
 
 	var rhit := _cast_aim_ray(6.8, CampusVoxelWorld.LAYER_STATIC_WORLD | CampusVoxelWorld.LAYER_INTERACTABLE)
 	if not rhit.is_empty():
@@ -985,7 +955,6 @@ func start_gun_reload() -> void:
 		return
 	var haste := 1.35 if buff_haste_timer > 0.0 else 1.0
 	_ads_toggled = false
-	_ads_rmb_down = false
 	_reload_timer = float(cfg["reload"]) / haste
 	sfx.play("reload", -4.5, 1.0)
 	stats_changed.emit()

@@ -155,45 +155,6 @@
 			#zju-mobile-tip { display: block; }
 		}
 
-		/* One-time non-blocking browser mouse-gesture helper pill */
-		#zju-gesture-tip {
-			display: none;
-			position: fixed;
-			top: 48px;
-			left: 50%;
-			transform: translateX(-50%);
-			z-index: 60;
-			background: rgba(11, 28, 46, 0.96);
-			border: 1px solid #ffca55;
-			border-radius: 8px;
-			padding: 8px 14px;
-			color: #fff3d4;
-			font-size: 12.5px;
-			box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
-			align-items: center;
-			gap: 10px;
-			max-width: 94vw;
-		}
-		#zju-gesture-tip.show { display: flex; }
-		#zju-gesture-tip code {
-			background: rgba(255, 202, 85, 0.15);
-			color: #ffd772;
-			padding: 2px 6px;
-			border-radius: 4px;
-			font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-		}
-		#zju-gesture-tip button {
-			background: #1d4368;
-			color: #fff3d4;
-			border: 1px solid #3c73a8;
-			border-radius: 5px;
-			padding: 3px 9px;
-			font-size: 12px;
-			cursor: pointer;
-			white-space: nowrap;
-		}
-		#zju-gesture-tip button:hover { background: #28598a; }
-
 		/* ZJU Dorm Computer - Daily Hot Topics Terminal Modal */
 		#zju-pc-overlay {
 			display: none;
@@ -441,12 +402,6 @@
 
 	<div id="zju-mobile-tip" onclick="this.style.display='none'">提示：本游戏面向电脑浏览器（键鼠 WASD + 鼠标瞄准），请在电脑端打开游玩</div>
 
-	<div id="zju-gesture-tip">
-		<span id="zju-gesture-msg">浏览器开启了系统级右键拖动鼠标手势：游戏内推荐按 <code>Q</code> 或 <code>鼠标中键</code> 开镜/拆块（无法由网页代码强行关闭浏览器手势）</span>
-		<button type="button" id="zju-gesture-copy" style="display:none">复制 Edge 手势设置地址</button>
-		<button type="button" id="zju-gesture-hide">知道了</button>
-	</div>
-
 	<div id="zju-pc-overlay" aria-hidden="true">
 		<div class="zju-pc-win" role="dialog" aria-label="宿舍电脑今日热点">
 			<div class="zju-pc-titlebar">
@@ -495,7 +450,7 @@
 				<span id="status-pct">0%</span>
 			</div>
 			<div id="status-notice"></div>
-			<div class="zju-keys">键鼠操作：WASD 移动 · 左键 射击/建造 · Q / 中键 / 右键 开镜或拆块 · E 互动/看电脑 · Tab 背包 · Esc 暂停</div>
+			<div class="zju-keys">键鼠操作：WASD 移动 · 左键 射击/建造 · X 持枪开镜 · 右键 拆块 · E 互动/看电脑 · Tab 背包 · Esc 暂停</div>
 		</div>
 	</div>
 
@@ -507,42 +462,9 @@
 		(function () {
 			const canvas = document.getElementById('canvas');
 			const pcOverlay = document.getElementById('zju-pc-overlay');
-			const gestureTip = document.getElementById('zju-gesture-tip');
-			const gestureCopyBtn = document.getElementById('zju-gesture-copy');
-			const gestureHideBtn = document.getElementById('zju-gesture-hide');
-			const isEdge = /Edg\//.test(navigator.userAgent || '');
-			let gestureTipDismissed = false;
 			let historyGuardArmed = false;
 
-			if (isEdge && gestureCopyBtn) {
-				gestureCopyBtn.style.display = 'inline-block';
-				gestureCopyBtn.addEventListener('click', function (e) {
-					e.stopPropagation();
-					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText('edge://settings/mouseGesture').then(function () {
-							gestureCopyBtn.textContent = '已复制 edge://settings/mouseGesture（粘贴到地址栏即可关闭）';
-						}).catch(function () {});
-					}
-				});
-			}
-			if (gestureHideBtn) {
-				gestureHideBtn.addEventListener('click', function (e) {
-					e.stopPropagation();
-					gestureTipDismissed = true;
-					gestureTip.classList.remove('show');
-					if (!window.__zjuPcOpen) {
-						canvas.focus();
-						tryLockPointer();
-					}
-				});
-			}
-			function maybeShowGestureTip() {
-				if (!gestureTipDismissed && gestureTip) {
-					gestureTip.classList.add('show');
-				}
-			}
-
-			// Arm session history trap immediately at startup so Edge Back/Forward mouse gestures never leave the page!
+			// Arm session history trap immediately at startup so accidental Back/Forward mouse gestures never leave the page!
 			function armHistoryGuard() {
 				try {
 					if (!historyGuardArmed) {
@@ -560,7 +482,6 @@
 				try {
 					history.pushState({ zjuGuard: 1 }, '', location.href);
 				} catch (_e) {}
-				maybeShowGestureTip();
 			});
 
 			window.__zjuSetPointerLockWanted = function (want) {
@@ -612,9 +533,6 @@
 						tryLockPointer();
 					}
 				} else if (e.button === 0 && (e.type === 'mousedown' || e.type === 'pointerdown')) {
-					if (gestureTip && gestureTip.classList.contains('show')) {
-						gestureTip.classList.remove('show');
-					}
 					if (window.__zjuWantsPointerLock && document.pointerLockElement !== canvas) {
 						tryLockPointer();
 					}
@@ -643,7 +561,6 @@
 				if (window.__zjuRmbDown) {
 					window.__zjuRmbDown = false;
 					window.__zjuLostLockDuringRmb = true;
-					maybeShowGestureTip();
 				}
 			}, { capture: true });
 			window.addEventListener('mouseup', function (e) {
@@ -669,13 +586,12 @@
 			document.addEventListener('pointerlockchange', function () {
 				if (document.pointerLockElement !== canvas && window.__zjuRmbDown) {
 					window.__zjuLostLockDuringRmb = true;
-					maybeShowGestureTip();
 				}
 			});
 			document.addEventListener('fullscreenchange', function () {
 				if (document.fullscreenElement && navigator.keyboard && typeof navigator.keyboard.lock === 'function') {
 					navigator.keyboard.lock([
-						'KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','KeyR','KeyT','KeyV','KeyB','KeyP','KeyM','KeyH',
+						'KeyW','KeyA','KeyS','KeyD','KeyE','KeyX','KeyR','KeyT','KeyV','KeyB','KeyP','KeyM','KeyH',
 						'Tab','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','AltLeft','AltRight',
 						'Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','F1','F3'
 					]).catch(function () {});
