@@ -3,7 +3,7 @@
 以浙大紫金港校园为背景的 3D 体素昼夜建造防守游戏。白天在校园内采购建材、食堂打饭、锻造枪械并在草坪构筑防线，夜晚抵御从南大门涌入的校园怪潮，守护基地直至黎明。
 
 ## 在线游玩
-- **电脑浏览器即点即玩**：[https://xhy214.github.io/ZjuGame/](https://xhy214.github.io/ZjuGame/)（支持 Chrome / Edge / Firefox / Safari，存档自动保存在浏览器本地）
+- **电脑浏览器即点即玩**：[https://xhy214.github.io/ZjuGame/](https://xhy214.github.io/ZjuGame/)（推荐使用 Chrome / Edge / Firefox / Safari，无需下载安装，存档自动保存在浏览器本地）
 
 ## 玩法概览
 - **白天准备（5 分钟，可按 `T` 提前入夜）**
@@ -30,8 +30,3 @@
 | `T` | 白天直接跳入夜晚 |
 | `Esc` / `P` | 暂停并自动保存回首页（面板打开时按 `Esc` 先关闭面板） |
 | `H` / `F3` | 显示操作帮助 (`H`) / 帧率与坐标信息 (`F3`) |
-
-## 本地运行与构建
-- 双击 [`开始游戏_浙大校园守夜.bat`](./开始游戏_浙大校园守夜.bat) 启动桌面版（需本地配有 Godot 4.8）。
-- 双击 [`打开Godot编辑器.bat`](./打开Godot编辑器.bat) 在 Godot 4.8 编辑器中打开工程。
-- 推送至 `main` 分支后，GitHub Actions（[`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml)）会自动构建并更新 GitHub Pages 网页版。
