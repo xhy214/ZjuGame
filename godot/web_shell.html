@@ -162,17 +162,17 @@
 			top: 48px;
 			left: 50%;
 			transform: translateX(-50%);
-			z-index: 35;
-			background: rgba(11, 28, 46, 0.95);
+			z-index: 60;
+			background: rgba(11, 28, 46, 0.96);
 			border: 1px solid #ffca55;
 			border-radius: 8px;
-			padding: 7px 14px;
+			padding: 8px 14px;
 			color: #fff3d4;
 			font-size: 12.5px;
-			box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+			box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
 			align-items: center;
 			gap: 10px;
-			max-width: 92vw;
+			max-width: 94vw;
 		}
 		#zju-gesture-tip.show { display: flex; }
 		#zju-gesture-tip code {
@@ -442,8 +442,8 @@
 	<div id="zju-mobile-tip" onclick="this.style.display='none'">提示：本游戏面向电脑浏览器（键鼠 WASD + 鼠标瞄准），请在电脑端打开游玩</div>
 
 	<div id="zju-gesture-tip">
-		<span id="zju-gesture-msg">检测到浏览器自带右键鼠标手势：游戏内按 <code>Q</code> 或 <code>鼠标中键</code> 可零冲突开镜/拆块（也可在浏览器设置关闭鼠标手势）</span>
-		<button type="button" id="zju-gesture-copy" style="display:none">复制 Edge 设置地址</button>
+		<span id="zju-gesture-msg">浏览器开启了系统级右键拖动鼠标手势：游戏内推荐按 <code>Q</code> 或 <code>鼠标中键</code> 开镜/拆块（无法由网页代码强行关闭浏览器手势）</span>
+		<button type="button" id="zju-gesture-copy" style="display:none">复制 Edge 手势设置地址</button>
 		<button type="button" id="zju-gesture-hide">知道了</button>
 	</div>
 
@@ -452,11 +452,10 @@
 			<div class="zju-pc-titlebar">
 				<div class="zju-pc-brand">
 					<span class="zju-pc-dot"></span>
-					<span class="zju-pc-heading">紫金港宿舍校园网终端 · 今日热点</span>
-					<span class="zju-pc-meta" id="zju-pc-updated">正在同步校园网资讯...</span>
+					<span class="zju-pc-heading">紫金港宿舍校园网终端 · 今日热点 Top 10</span>
+					<span class="zju-pc-meta" id="zju-pc-updated">每日更新</span>
 				</div>
 				<div class="zju-pc-actions">
-					<button type="button" class="zju-pc-btn" id="zju-pc-refresh">⟳ 刷新 [R]</button>
 					<button type="button" class="zju-pc-btn close" id="zju-pc-close">关闭 [Esc / E]</button>
 				</div>
 			</div>
@@ -469,11 +468,11 @@
 			</div>
 			<div class="zju-pc-banner">
 				<span id="zju-pc-date">今日速览</span>
-				<span id="zju-pc-source">滚轮上下翻阅 · 点击条目可在新标签页查看详情</span>
+				<span id="zju-pc-source">每日后台自动同步 Top 10 · 点击条目可在新标签页查看</span>
 			</div>
 			<div id="zju-pc-list"></div>
 			<div class="zju-pc-foot">
-				<span>快捷键：数字键 1~5 切换榜单 · 鼠标滚轮滚动 · R 刷新</span>
+				<span>快捷键：数字键 1~5 切换版面 · 鼠标滚轮上下翻阅</span>
 				<span>按 Esc 或 E 离开电脑返回宿舍</span>
 			</div>
 		</div>
@@ -520,8 +519,8 @@
 				gestureCopyBtn.addEventListener('click', function (e) {
 					e.stopPropagation();
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText('edge://settings/appearance').then(function () {
-							gestureCopyBtn.textContent = '已复制，粘贴到地址栏可关鼠标手势';
+						navigator.clipboard.writeText('edge://settings/mouseGesture').then(function () {
+							gestureCopyBtn.textContent = '已复制 edge://settings/mouseGesture（粘贴到地址栏即可关闭）';
 						}).catch(function () {});
 					}
 				});
@@ -531,8 +530,10 @@
 					e.stopPropagation();
 					gestureTipDismissed = true;
 					gestureTip.classList.remove('show');
-					canvas.focus();
-					tryLockPointer();
+					if (!window.__zjuPcOpen) {
+						canvas.focus();
+						tryLockPointer();
+					}
 				});
 			}
 			function maybeShowGestureTip() {
@@ -541,11 +542,12 @@
 				}
 			}
 
-			// Truncate forward ("前进") session history & trap accidental Back/Forward mouse gestures during gameplay!
+			// Arm session history trap immediately at startup so Edge Back/Forward mouse gestures never leave the page!
 			function armHistoryGuard() {
 				try {
 					if (!historyGuardArmed) {
 						history.replaceState({ zjuBase: 1 }, '', location.href);
+						history.pushState({ zjuMid: 1 }, '', location.href);
 						history.pushState({ zjuGuard: 1 }, '', location.href);
 						historyGuardArmed = true;
 					} else if (!history.state || !history.state.zjuGuard) {
@@ -553,13 +555,12 @@
 					}
 				} catch (_e) {}
 			}
+			armHistoryGuard();
 			window.addEventListener('popstate', function () {
-				if (window.__zjuWantsPointerLock || window.__zjuPcOpen) {
-					try {
-						history.pushState({ zjuGuard: 1 }, '', location.href);
-					} catch (_e) {}
-					maybeShowGestureTip();
-				}
+				try {
+					history.pushState({ zjuGuard: 1 }, '', location.href);
+				} catch (_e) {}
+				maybeShowGestureTip();
 			});
 
 			window.__zjuSetPointerLockWanted = function (want) {
@@ -621,6 +622,10 @@
 			}
 
 			window.addEventListener('contextmenu', function (e) { e.preventDefault(); }, { capture: true, passive: false });
+			window.addEventListener('pointerdown', function (e) {
+				if (e.button === 2) window.__zjuRmbDown = true;
+				else if (e.button === 3 || e.button === 4) e.preventDefault();
+			}, { capture: true, passive: false });
 			window.addEventListener('auxclick', function (e) {
 				if (window.__zjuPcOpen && pcOverlay.contains(e.target)) return;
 				if (e.button !== 0) e.preventDefault();
@@ -703,12 +708,6 @@
 						window.__zjuCloseDormPc(false);
 						return;
 					}
-					if (!e.ctrlKey && !e.metaKey && e.code === 'KeyR') {
-						e.preventDefault();
-						e.stopPropagation();
-						if (window.__zjuRefreshDormPc) window.__zjuRefreshDormPc();
-						return;
-					}
 					if (e.code >= 'Digit1' && e.code <= 'Digit5') {
 						e.preventDefault();
 						e.stopPropagation();
@@ -736,19 +735,21 @@
 			}, { capture: true, passive: false });
 
 			// =======================================================================
-			// ZJU Dorm Computer: Live Multi-Tab Daily Hot Topics Controller
+			// ZJU Dorm Computer: Once-Per-Day Startup Preloaded Top-10 Hot Topics
 			// =======================================================================
+			const MAX_ITEMS = 10;
+			const STORAGE_KEY = 'zju_daily_hot_top10_v1';
 			const TAB_ORDER = ['news', 'bilibili', 'zhihu', 'weibo', 'tech'];
 			const TAB_CONFIG = {
-				news:     { label: '今日要闻', uapi: 'baidu',    backupUapi: 'toutiao', desc: '全网实时民生与热点要闻速览' },
-				bilibili: { label: 'B站热门',  uapi: 'bilibili', backupUapi: '',        desc: '哔哩哔哩全站热门视频榜' },
-				zhihu:    { label: '知乎热榜', uapi: 'zhihu',    backupUapi: '',        desc: '知乎全站高赞热门讨论' },
-				weibo:    { label: '微博热搜', uapi: 'weibo',    backupUapi: '',        desc: '微博实时热搜风向标' },
-				tech:     { label: '科技资讯', uapi: 'ithome',   backupUapi: '',        desc: '前沿数码、AI 与科技快讯' }
+				news:     { label: '今日要闻', uapi: 'baidu',    backupUapi: 'toutiao', desc: '全网民生与热点要闻 Top 10' },
+				bilibili: { label: 'B站热门',  uapi: 'bilibili', backupUapi: '',        desc: '哔哩哔哩全站热门视频 Top 10' },
+				zhihu:    { label: '知乎热榜', uapi: 'zhihu',    backupUapi: '',        desc: '知乎全站高赞热门讨论 Top 10' },
+				weibo:    { label: '微博热搜', uapi: 'weibo',    backupUapi: '',        desc: '微博热门话题风向标 Top 10' },
+				tech:     { label: '科技资讯', uapi: 'ithome',   backupUapi: '',        desc: '前沿数码、AI 与科技快讯 Top 10' }
 			};
-			const CACHE_TTL_MS = 180000; // 3 minutes
 			const feedCache = {};
-			let snapshotData = null;
+			const inflightPromises = {};
+			let snapshotPromise = null;
 			let activeTab = 'news';
 
 			const listEl = document.getElementById('zju-pc-list');
@@ -756,6 +757,13 @@
 			const dateEl = document.getElementById('zju-pc-date');
 			const sourceEl = document.getElementById('zju-pc-source');
 			const tabBtns = Array.prototype.slice.call(document.querySelectorAll('.zju-pc-tab'));
+
+			function getTodayKey() {
+				const d = new Date();
+				const m = String(d.getMonth() + 1).padStart(2, '0');
+				const day = String(d.getDate()).padStart(2, '0');
+				return d.getFullYear() + '-' + m + '-' + day;
+			}
 
 			function formatTodayBanner(tabKey) {
 				const now = new Date();
@@ -786,7 +794,7 @@
 			function normalizeItems(rawList) {
 				if (!Array.isArray(rawList)) return [];
 				const out = [];
-				for (let i = 0; i < rawList.length && out.length < 30; i++) {
+				for (let i = 0; i < rawList.length && out.length < MAX_ITEMS; i++) {
 					const it = rawList[i] || {};
 					const title = String(it.title || it.word || it.show_name || '').trim();
 					if (!title) continue;
@@ -806,12 +814,46 @@
 				return out;
 			}
 
+			function loadDailyStorage() {
+				try {
+					const raw = localStorage.getItem(STORAGE_KEY);
+					if (!raw) return false;
+					const parsed = JSON.parse(raw);
+					if (!parsed || parsed.date !== getTodayKey() || !parsed.feeds) return false;
+					let loadedCount = 0;
+					TAB_ORDER.forEach(function (k) {
+						const items = normalizeItems(parsed.feeds[k]);
+						if (items.length > 0) {
+							feedCache[k] = { items: items, dateStr: parsed.date };
+							loadedCount++;
+						}
+					});
+					return loadedCount === TAB_ORDER.length;
+				} catch (_e) {
+					return false;
+				}
+			}
+
+			function saveDailyStorage() {
+				try {
+					const feedsObj = {};
+					TAB_ORDER.forEach(function (k) {
+						if (feedCache[k] && feedCache[k].items && feedCache[k].items.length) {
+							feedsObj[k] = feedCache[k].items;
+						}
+					});
+					localStorage.setItem(STORAGE_KEY, JSON.stringify({
+						date: getTodayKey(),
+						feeds: feedsObj
+					}));
+				} catch (_e) {}
+			}
+
 			function fetchJsonWithTimeout(url, timeoutMs) {
 				const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
 				const tid = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs) : null;
 				return fetch(url, {
-					signal: ctrl ? ctrl.signal : undefined,
-					cache: 'no-store'
+					signal: ctrl ? ctrl.signal : undefined
 				}).then(function (res) {
 					if (tid) clearTimeout(tid);
 					if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -823,46 +865,32 @@
 			}
 
 			function loadSameOriginSnapshot() {
-				if (snapshotData) return Promise.resolve(snapshotData);
-				return fetchJsonWithTimeout('./hot_feeds.json?t=' + Math.floor(Date.now() / 60000), 4000)
-					.then(function (data) {
-						snapshotData = data;
-						return data;
-					});
+				if (!snapshotPromise) {
+					snapshotPromise = fetchJsonWithTimeout('./hot_feeds.json?d=' + getTodayKey(), 5000);
+				}
+				return snapshotPromise;
 			}
 
-			function fetchTabFeed(tabKey, forceRefresh) {
-				const cfg = TAB_CONFIG[tabKey] || TAB_CONFIG.news;
-				const cached = feedCache[tabKey];
-				if (!forceRefresh && cached && (Date.now() - cached.ts < CACHE_TTL_MS)) {
-					return Promise.resolve(cached);
+			function ensureTabFeed(tabKey) {
+				if (feedCache[tabKey]) {
+					return Promise.resolve(feedCache[tabKey]);
 				}
+				if (inflightPromises[tabKey]) {
+					return inflightPromises[tabKey];
+				}
+				const cfg = TAB_CONFIG[tabKey] || TAB_CONFIG.news;
 				const primaryUrl = 'https://uapis.cn/api/v1/misc/hotboard?type=' + encodeURIComponent(cfg.uapi);
-				return fetchJsonWithTimeout(primaryUrl, 5000).then(function (data) {
+				const p = fetchJsonWithTimeout(primaryUrl, 5500).then(function (data) {
 					const items = normalizeItems(data && data.list);
 					if (!items.length) throw new Error('Empty list');
-					const entry = {
-						items: items,
-						timeStr: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
-						mode: '校园网实时直连',
-						ts: Date.now()
-					};
-					feedCache[tabKey] = entry;
-					return entry;
+					return { items: items, dateStr: getTodayKey() };
 				}).catch(function () {
 					if (cfg.backupUapi) {
 						const bkUrl = 'https://uapis.cn/api/v1/misc/hotboard?type=' + encodeURIComponent(cfg.backupUapi);
 						return fetchJsonWithTimeout(bkUrl, 4500).then(function (data) {
 							const items = normalizeItems(data && data.list);
 							if (!items.length) throw new Error('Empty backup');
-							const entry = {
-								items: items,
-								timeStr: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
-								mode: '校园网实时源',
-								ts: Date.now()
-							};
-							feedCache[tabKey] = entry;
-							return entry;
+							return { items: items, dateStr: getTodayKey() };
 						});
 					}
 					throw new Error('Live unavailable');
@@ -871,17 +899,34 @@
 						const list = snap && snap.feeds && snap.feeds[tabKey];
 						const items = normalizeItems(list);
 						if (!items.length) throw new Error('Snapshot empty');
-						const entry = {
-							items: items,
-							timeStr: String((snap && snap.updated_at) || '今日快照'),
-							mode: '站点热榜快照',
-							ts: Date.now()
-						};
-						feedCache[tabKey] = entry;
-						return entry;
+						return { items: items, dateStr: getTodayKey() };
 					});
+				}).then(function (entry) {
+					feedCache[tabKey] = entry;
+					delete inflightPromises[tabKey];
+					saveDailyStorage();
+					return entry;
+				}, function (err) {
+					delete inflightPromises[tabKey];
+					throw err;
+				});
+				inflightPromises[tabKey] = p;
+				return p;
+			}
+
+			// Immediately pre-query today's Top 10 for all 5 tabs in background when entering the game page!
+			function preloadDailyFeedsInBackground() {
+				const allCachedToday = loadDailyStorage();
+				if (allCachedToday) return;
+				TAB_ORDER.forEach(function (tabKey, idx) {
+					if (!feedCache[tabKey]) {
+						setTimeout(function () {
+							ensureTabFeed(tabKey).catch(function () {});
+						}, idx * 120);
+					}
 				});
 			}
+			setTimeout(preloadDailyFeedsInBackground, 80);
 
 			function renderEmptyMessage(msg) {
 				listEl.textContent = '';
@@ -932,11 +977,11 @@
 					}
 					listEl.appendChild(row);
 				}
-				updatedEl.textContent = entry.mode + ' · 更新于 ' + entry.timeStr;
-				sourceEl.textContent = '共 ' + items.length + ' 条热点 · 滚轮上下翻阅 · 点击条目新窗口查看';
+				updatedEl.textContent = '每日一更 · ' + (entry.dateStr || getTodayKey());
+				sourceEl.textContent = '本版精选前 ' + items.length + ' 条 · 滚轮上下翻阅 · 点击条目新窗口查看';
 			}
 
-			function selectTab(tabKey, forceRefresh) {
+			function selectTab(tabKey) {
 				if (!TAB_CONFIG[tabKey]) tabKey = 'news';
 				activeTab = tabKey;
 				for (let i = 0; i < tabBtns.length; i++) {
@@ -944,26 +989,28 @@
 					b.classList.toggle('active', b.getAttribute('data-tab') === tabKey);
 				}
 				formatTodayBanner(tabKey);
-				updatedEl.textContent = '正在拉取最新热榜...';
-				renderEmptyMessage('正在连接紫金港宿舍校园网获取【' + TAB_CONFIG[tabKey].label + '】...');
+				// Instant zero-latency synchronous render when preloaded in memory!
+				if (feedCache[tabKey]) {
+					renderFeedItems(feedCache[tabKey]);
+					return;
+				}
+				updatedEl.textContent = '后台同步中...';
+				renderEmptyMessage('正在读取今日【' + TAB_CONFIG[tabKey].label + '】前十条...');
 				const reqTab = tabKey;
-				fetchTabFeed(tabKey, Boolean(forceRefresh)).then(function (entry) {
+				ensureTabFeed(tabKey).then(function (entry) {
 					if (activeTab !== reqTab) return;
 					renderFeedItems(entry);
 				}).catch(function () {
 					if (activeTab !== reqTab) return;
 					updatedEl.textContent = '网络暂不可用';
-					renderEmptyMessage('当前处于离线或受限网络环境，未能获取实时热点。\n可点击右上角「刷新」重试，或按 Esc 返回守夜防线。');
+					renderEmptyMessage('当前网络环境暂未能获取今日热点，请按 Esc 返回守夜防线。');
 				});
 			}
 
 			tabBtns.forEach(function (btn) {
 				btn.addEventListener('click', function () {
-					selectTab(btn.getAttribute('data-tab'), false);
+					selectTab(btn.getAttribute('data-tab'));
 				});
-			});
-			document.getElementById('zju-pc-refresh').addEventListener('click', function () {
-				selectTab(activeTab, true);
 			});
 			document.getElementById('zju-pc-close').addEventListener('click', function () {
 				window.__zjuCloseDormPc(false);
@@ -971,11 +1018,8 @@
 
 			window.__zjuSwitchDormTabByIndex = function (idx) {
 				if (idx >= 0 && idx < TAB_ORDER.length) {
-					selectTab(TAB_ORDER[idx], false);
+					selectTab(TAB_ORDER[idx]);
 				}
-			};
-			window.__zjuRefreshDormPc = function () {
-				selectTab(activeTab, true);
 			};
 			window.__zjuOpenDormPc = function () {
 				window.__zjuPcOpen = true;
@@ -984,7 +1028,7 @@
 				}
 				pcOverlay.classList.add('open');
 				pcOverlay.setAttribute('aria-hidden', 'false');
-				selectTab(activeTab, false);
+				selectTab(activeTab);
 			};
 			window.__zjuCloseDormPc = function (fromGodot) {
 				if (!window.__zjuPcOpen && !pcOverlay.classList.contains('open')) return;

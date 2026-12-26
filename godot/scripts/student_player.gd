@@ -528,20 +528,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if mb.button_index == MOUSE_BUTTON_RIGHT and _is_holding_gun():
 			if mb.pressed:
-				if _ads_toggled:
-					_ads_toggled = false
-					_ads_rmb_down = false
-				else:
-					_ads_rmb_down = true
-					_ads_press_ms = Time.get_ticks_msec()
+				_ads_toggled = not _ads_toggled
+				_ads_rmb_down = false
 				if sfx != null:
-					sfx.play("slot_tick", -10.5, 1.18 if (_ads_toggled or _ads_rmb_down) else 0.86, 30)
-			else:
-				if _ads_rmb_down:
-					_ads_rmb_down = false
-					# Quick right-click (<260ms) latches ADS toggle on so players don't have to hold-drag RMB in browsers!
-					if Time.get_ticks_msec() - _ads_press_ms < 260:
-						_ads_toggled = true
+					sfx.play("slot_tick", -10.5, 1.18 if _ads_toggled else 0.86, 30)
 			return
 		if mb.pressed:
 			if mb.button_index == MOUSE_BUTTON_LEFT:
