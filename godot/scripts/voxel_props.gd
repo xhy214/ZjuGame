@@ -69,9 +69,9 @@ static func build_food_dish_model(item_id: String, scale_f: float = 1.0) -> Node
 
 
 # ---------------------------------------------------------------------------
-# Detailed 3D Handheld Weapon / Block / Food Model for MC Character Hand!
+# Detailed 3D Handheld Weapon / Block / Food Model for Character Hand!
 # ---------------------------------------------------------------------------
-static func build_handheld_model(item_id: String) -> Node3D:
+static func build_handheld_model(item_id: String, is_fp: bool = false) -> Node3D:
 	var root := Node3D.new()
 	if not GameConfig.ITEMS.has(item_id):
 		return root
@@ -80,58 +80,108 @@ static func build_handheld_model(item_id: String) -> Node3D:
 	var kind: String = cfg["kind"]
 
 	if kind == "food":
-		var dish := build_food_dish_model(item_id, 0.85)
-		dish.position = Vector3(0, -0.05, -0.22)
+		var f_scale := 0.38 if not is_fp else 0.35
+		if item_id == "drink_americano":
+			f_scale = 0.46 if not is_fp else 0.42
+		var dish := build_food_dish_model(item_id, f_scale)
+		if is_fp:
+			if item_id == "drink_americano":
+				dish.position = Vector3(-0.02, -0.05, -0.04)
+				dish.rotation_degrees = Vector3(8, -20, 3)
+			else:
+				dish.position = Vector3(-0.03, -0.01, -0.05)
+				dish.rotation_degrees = Vector3(18, -26, 0)
+		else:
+			if item_id == "drink_americano":
+				dish.position = Vector3(0.03, -0.07, -0.12)
+			else:
+				dish.position = Vector3(0.04, -0.01, -0.14)
+				dish.rotation_degrees = Vector3(0, 12, 0)
 		root.add_child(dish)
 		return root
 
 	if kind == "block":
 		if item_id == "wire_trap":
 			var wt := build_wire_trap_model()
-			wt.scale = Vector3.ONE * 0.38
-			wt.position = Vector3(0, -0.10, -0.24)
+			wt.scale = Vector3.ONE * (0.18 if is_fp else 0.20)
+			wt.position = Vector3(-0.01, -0.02, -0.05) if is_fp else Vector3(0.04, -0.03, -0.13)
+			wt.rotation_degrees = Vector3(20, -34, 0) if is_fp else Vector3(6, 28, 0)
 			root.add_child(wt)
 		elif item_id == "c4_bomb":
 			var c4 := build_c4_model()
-			c4.scale = Vector3.ONE * 0.55
-			c4.position = Vector3(0, -0.08, -0.24)
+			c4.scale = Vector3.ONE * (0.24 if is_fp else 0.27)
+			c4.position = Vector3(-0.01, -0.03, -0.05) if is_fp else Vector3(0.04, -0.03, -0.13)
+			c4.rotation_degrees = Vector3(16, -32, 0) if is_fp else Vector3(4, 22, 0)
 			root.add_child(c4)
 		else:
-			add_tex_part(root, Vector3(0, -0.04, -0.24), Vector3(0.38, 0.38, 0.38), cfg["tex_top"], cfg["tex_side"], cfg["tex_bot"])
+			var bsz := Vector3.ONE * (0.17 if is_fp else 0.19)
+			var blk := add_tex_part(
+				root,
+				Vector3(-0.01, 0.00, -0.05) if is_fp else Vector3(0.04, 0.01, -0.13),
+				bsz,
+				cfg["tex_top"], cfg["tex_side"], cfg["tex_bot"]
+			)
+			blk.rotation_degrees = Vector3(16, -38, -3) if is_fp else Vector3(4, 32, 0)
 		return root
 
 	# Modern Voxel Weapons!
 	match item_id:
 		"bat":
 			var bat_p := Node3D.new()
-			bat_p.rotation_degrees = Vector3(-62, 0, 0)
+			if is_fp:
+				bat_p.scale = Vector3.ONE * 0.86
+				bat_p.position = Vector3(0.02, -0.15, -0.04)
+				bat_p.rotation_degrees = Vector3(-18, 12, 10)
+			else:
+				bat_p.scale = Vector3.ONE * 0.90
+				bat_p.position = Vector3(0.02, -0.03, -0.06)
+				bat_p.rotation_degrees = Vector3(-22, -6, -10)
 			root.add_child(bat_p)
-			add_part(bat_p, Vector3(0, 0.05, 0), Vector3(0.08, 0.26, 0.08), Color(0.14, 0.14, 0.16)) # Grip tape
-			add_part(bat_p, Vector3(0, 0.46, 0), Vector3(0.11, 0.58, 0.11), Color(0.76, 0.80, 0.85)) # Alloy barrel
-			add_part(bat_p, Vector3(0, 0.52, 0), Vector3(0.12, 0.08, 0.12), Color(0.82, 0.18, 0.16)) # Varsity band
+			add_part(bat_p, Vector3(0, 0.00, 0), Vector3(0.068, 0.028, 0.068), Color(0.20, 0.22, 0.25)) # Pommel knob
+			add_part(bat_p, Vector3(0, 0.11, 0), Vector3(0.054, 0.20, 0.054), Color(0.14, 0.14, 0.16)) # Grip tape
+			add_part(bat_p, Vector3(0, 0.27, 0), Vector3(0.068, 0.14, 0.068), Color(0.70, 0.74, 0.80)) # Taper neck
+			add_part(bat_p, Vector3(0, 0.50, 0), Vector3(0.084, 0.34, 0.084), Color(0.78, 0.82, 0.87)) # Alloy barrel
+			add_part(bat_p, Vector3(0, 0.54, 0), Vector3(0.088, 0.055, 0.088), Color(0.82, 0.18, 0.16)) # Varsity band
 
 		"pistol":
-			add_part(root, Vector3(0, -0.06, -0.08), Vector3(0.08, 0.18, 0.10), Color(0.14, 0.15, 0.17)) # Grip
-			add_part(root, Vector3(0, 0.05, -0.20), Vector3(0.09, 0.10, 0.34), Color(0.24, 0.26, 0.30)) # CNC Slide
-			add_part(root, Vector3(0, -0.01, -0.26), Vector3(0.07, 0.06, 0.14), Color(0.16, 0.17, 0.20)) # Tac light
-			add_part(root, Vector3(0, -0.01, -0.34), Vector3(0.05, 0.05, 0.02), Color(1.0, 0.95, 0.78), 2.2)
+			var gun := Node3D.new()
+			gun.scale = Vector3.ONE * (0.88 if is_fp else 0.85)
+			if is_fp:
+				gun.rotation_degrees = Vector3(0, 3, 0)
+			root.add_child(gun)
+			add_part(gun, Vector3(0, -0.05, -0.03), Vector3(0.072, 0.16, 0.088), Color(0.14, 0.15, 0.17)) # Grip
+			add_part(gun, Vector3(0, 0.05, -0.14), Vector3(0.080, 0.088, 0.30), Color(0.24, 0.26, 0.30)) # CNC Slide
+			add_part(gun, Vector3(0, -0.005, -0.20), Vector3(0.062, 0.050, 0.12), Color(0.16, 0.17, 0.20)) # Tac light
+			add_part(gun, Vector3(0, -0.005, -0.265), Vector3(0.044, 0.042, 0.018), Color(1.0, 0.95, 0.78), 2.2)
 
 		"shotgun":
-			add_part(root, Vector3(0, -0.04, 0.05), Vector3(0.09, 0.14, 0.28), Color(0.15, 0.15, 0.17)) # Stock
-			add_part(root, Vector3(0, 0.03, -0.20), Vector3(0.10, 0.12, 0.28), Color(0.24, 0.26, 0.30)) # Receiver
-			add_part(root, Vector3(0.06, 0.03, -0.20), Vector3(0.03, 0.07, 0.14), Color(0.84, 0.16, 0.16)) # Side-saddle red shells!
-			add_part(root, Vector3(0, 0.06, -0.54), Vector3(0.06, 0.06, 0.48), Color(0.20, 0.22, 0.25)) # Barrel
-			add_part(root, Vector3(0, 0.00, -0.48), Vector3(0.08, 0.07, 0.24), Color(0.12, 0.12, 0.14)) # Pump forend
+			var gun := Node3D.new()
+			gun.scale = Vector3.ONE * (0.88 if is_fp else 0.84)
+			if is_fp:
+				gun.position = Vector3(0.0, -0.01, 0.04)
+				gun.rotation_degrees = Vector3(0, 2.5, 0)
+			root.add_child(gun)
+			add_part(gun, Vector3(0, -0.04, 0.02), Vector3(0.082, 0.125, 0.22), Color(0.15, 0.15, 0.17)) # Stock
+			add_part(gun, Vector3(0, 0.025, -0.18), Vector3(0.092, 0.11, 0.26), Color(0.24, 0.26, 0.30)) # Receiver
+			add_part(gun, Vector3(0.052, 0.025, -0.18), Vector3(0.024, 0.062, 0.13), Color(0.84, 0.16, 0.16)) # Side-saddle red shells
+			add_part(gun, Vector3(0, 0.055, -0.48), Vector3(0.054, 0.054, 0.42), Color(0.20, 0.22, 0.25)) # Barrel
+			add_part(gun, Vector3(0, 0.00, -0.43), Vector3(0.074, 0.064, 0.22), Color(0.12, 0.12, 0.14)) # Pump forend
 
 		"rifle":
-			add_part(root, Vector3(0, -0.02, 0.06), Vector3(0.09, 0.14, 0.24), Color(0.15, 0.16, 0.18)) # Stock
-			add_part(root, Vector3(0, -0.10, -0.12), Vector3(0.07, 0.16, 0.09), Color(0.14, 0.15, 0.17)) # Grip
-			add_part(root, Vector3(0, 0.04, -0.20), Vector3(0.10, 0.13, 0.30), Color(0.22, 0.24, 0.28)) # Receiver
-			add_part(root, Vector3(0, -0.12, -0.26), Vector3(0.07, 0.22, 0.10), Color(0.14, 0.15, 0.17)) # Curved Mag
-			add_part(root, Vector3(0, 0.04, -0.50), Vector3(0.09, 0.10, 0.34), Color(0.19, 0.21, 0.24)) # M-LOK Handguard
-			add_part(root, Vector3(0, 0.05, -0.76), Vector3(0.05, 0.05, 0.24), Color(0.32, 0.34, 0.38)) # Barrel
-			add_part(root, Vector3(0, 0.14, -0.20), Vector3(0.09, 0.09, 0.12), Color(0.14, 0.15, 0.17)) # Holo Sight
-			add_part(root, Vector3(0, 0.14, -0.20), Vector3(0.03, 0.03, 0.02), Color(1.0, 0.20, 0.20), 2.8)
+			var gun := Node3D.new()
+			gun.scale = Vector3.ONE * (0.86 if is_fp else 0.82)
+			if is_fp:
+				gun.position = Vector3(0.0, -0.015, 0.05)
+				gun.rotation_degrees = Vector3(0, 2.5, 0)
+			root.add_child(gun)
+			add_part(gun, Vector3(0, -0.02, 0.03), Vector3(0.082, 0.125, 0.20), Color(0.15, 0.16, 0.18)) # Stock
+			add_part(gun, Vector3(0, -0.09, -0.08), Vector3(0.066, 0.15, 0.082), Color(0.14, 0.15, 0.17)) # Grip
+			add_part(gun, Vector3(0, 0.035, -0.17), Vector3(0.092, 0.12, 0.28), Color(0.22, 0.24, 0.28)) # Receiver
+			add_part(gun, Vector3(0, -0.11, -0.23), Vector3(0.064, 0.20, 0.092), Color(0.14, 0.15, 0.17)) # Curved Mag
+			add_part(gun, Vector3(0, 0.035, -0.44), Vector3(0.082, 0.092, 0.30), Color(0.19, 0.21, 0.24)) # M-LOK Handguard
+			add_part(gun, Vector3(0, 0.045, -0.67), Vector3(0.046, 0.046, 0.21), Color(0.32, 0.34, 0.38)) # Barrel
+			add_part(gun, Vector3(0, 0.125, -0.17), Vector3(0.082, 0.080, 0.11), Color(0.14, 0.15, 0.17)) # Holo Sight
+			add_part(gun, Vector3(0, 0.125, -0.17), Vector3(0.026, 0.026, 0.018), Color(1.0, 0.20, 0.20), 2.8)
 
 	return root
 

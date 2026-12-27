@@ -209,7 +209,7 @@ func _build_mc_student_character() -> void:
 	arm_r.add_child(ar)
 
 	tp_hand_anchor = Node3D.new()
-	tp_hand_anchor.position = Vector3(0, -0.56, -0.10)
+	tp_hand_anchor.position = Vector3(0.04, -0.58, -0.11)
 	arm_r.add_child(tp_hand_anchor)
 
 
@@ -335,15 +335,14 @@ func _rebuild_held_3d_item() -> void:
 		return
 
 	if not _tp_held_cache.has(iid) or not is_instance_valid(_tp_held_cache[iid]):
-		var tp_node := VoxelProps.build_handheld_model(iid)
+		var tp_node := VoxelProps.build_handheld_model(iid, false)
 		tp_hand_anchor.add_child(tp_node)
 		_tp_held_cache[iid] = tp_node
 	_tp_held_visual = _tp_held_cache[iid]
 	_tp_held_visual.visible = true
 
 	if not _fp_held_cache.has(iid) or not is_instance_valid(_fp_held_cache[iid]):
-		var fp_node := VoxelProps.build_handheld_model(iid)
-		fp_node.scale = Vector3.ONE * 1.15
+		var fp_node := VoxelProps.build_handheld_model(iid, true)
 		_disable_shadows_rec(fp_node)
 		fp_hand_anchor.add_child(fp_node)
 		_fp_held_cache[iid] = fp_node
@@ -640,10 +639,17 @@ func _update_camera_and_limbs(delta: float) -> void:
 	leg_r.rotation.x = -stride
 	arm_l.rotation.x = -stride * 0.7
 
-	var has_item := get_active_item_id() != ""
-	var hold_pose := 0.55 if has_item else 0.0
+	var iid_cur := get_active_item_id()
+	var has_item := iid_cur != ""
+	var holding_gun := _is_holding_gun()
+	var hold_pose := (0.72 if holding_gun else 0.60) if has_item else 0.0
 	var swing_add := sin(_swing_t * PI) * 1.15 - _recoil_t * 0.45
-	arm_r.rotation.x = hold_pose + stride * 0.25 - swing_add
+	var gun_aim_pitch := clampf(cam_pitch_node.rotation.x * 0.55, -0.42, 0.32) if holding_gun else 0.0
+	arm_r.rotation.x = hold_pose + gun_aim_pitch + stride * (0.12 if holding_gun else 0.22) - swing_add
+	arm_r.rotation.y = -0.10 if has_item else 0.0
+	arm_r.rotation.z = 0.12 if has_item else 0.0
+	# Counter-rotate wrist anchor against base arm raise/abduction so guns aim forward and trays/blocks stay level!
+	tp_hand_anchor.rotation = Vector3(-hold_pose, 0.08, -0.12) if has_item else Vector3.ZERO
 
 	# Sweep from eye level so the entire sight line stays clear.
 	var eye_world := global_position + Vector3(0.0, 1.56, 0.0)
@@ -668,13 +674,13 @@ func _update_camera_and_limbs(delta: float) -> void:
 			target_pull = clampf((1.02 - fdist) / 0.68, 0.0, 1.0)
 		_fp_wall_pull = target_pull if delta >= 0.045 else lerpf(_fp_wall_pull, target_pull, minf(1.0, delta * 22.0))
 
-		var bob := absf(sin(_walk_t)) * clampf(hspd / WALK_SPEED, 0.0, 1.0) * 0.018
+		var bob := absf(sin(_walk_t)) * clampf(hspd / WALK_SPEED, 0.0, 1.0) * 0.016
 		fp_hand_anchor.position = Vector3(
-			(0.22 if ads else 0.34) - _fp_wall_pull * 0.06,
-			-0.26 + bob - _fp_wall_pull * 0.05,
-			-0.48 + _recoil_t * 0.08 + _fp_wall_pull * 0.24
+			(0.16 if ads else 0.33) - _fp_wall_pull * 0.06,
+			(-0.21 if ads else -0.27) + bob - _fp_wall_pull * 0.05,
+			(-0.44 if ads else -0.48) + _recoil_t * 0.07 + _fp_wall_pull * 0.24
 		)
-		fp_hand_anchor.rotation = Vector3(_recoil_t * 0.35 - sin(_swing_t * PI) * 0.85 + _fp_wall_pull * 0.42, 0, -0.35 if _reload_timer > 0.0 else 0.0)
+		fp_hand_anchor.rotation = Vector3(_recoil_t * 0.32 - sin(_swing_t * PI) * 0.80 + _fp_wall_pull * 0.42, 0, -0.35 if _reload_timer > 0.0 else 0.0)
 	else:
 		var ads_tp := _is_ads_aiming()
 		var inside := smoothstep(3.0,6.0,global_position.z) * (1.0-smoothstep(15.0,18.0,global_position.z))
